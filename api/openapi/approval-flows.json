@@ -51,6 +51,20 @@
             "description": "Lọc theo loại đơn."
           },
           {
+            "name": "approver_role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "branch_manager",
+                "hr",
+                "admin"
+              ]
+            },
+            "description": "Lọc theo vai trò duyệt."
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,

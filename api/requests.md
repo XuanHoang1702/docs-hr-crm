@@ -10,7 +10,7 @@ Nghỉ phép chưa đưa lên hệ thống: chưa có loại đơn nghỉ phép,
 
 | Method | Đường dẫn | Ai | Ý nghĩa |
 |---|---|---|---|
-| CRUD | `/approval-flows` | HR, AD | **Đã có.** Mỗi dòng là một bước duyệt của một loại đơn: `request_type`, `step`, `approver_role` (`branch_manager`, `hr`, `admin`). Tạo với `request_type` và `approver_role`: bước mới luôn nối vào cuối (`step` do server đánh số 1, 2, 3…). `PATCH` chỉ đổi `approver_role`. `DELETE` là xoá mềm (ghi `deleted_at`) và chỉ xoá được bước cuối của loại đơn (bước khác trả 409), nên các bước luôn liền nhau. Lọc `?request_type=` |
+| CRUD | `/approval-flows` | HR, AD | **Đã có.** Mỗi dòng là một bước duyệt của một loại đơn: `request_type`, `step`, `approver_role` (`branch_manager`, `hr`, `admin`). Tạo với `request_type` và `approver_role`: bước mới luôn nối vào cuối (`step` do server đánh số 1, 2, 3…). `PATCH` chỉ đổi `approver_role`. `DELETE` là xoá mềm (ghi `deleted_at`) và chỉ xoá được bước cuối của loại đơn (bước khác trả 409), nên các bước luôn liền nhau. Lọc `?request_type=`, `?approver_role=` |
 | POST | `/requests` | mọi vai trò | Tạo đơn cho chính mình |
 | GET | `/requests` | NV xem của mình; QL, HR, AD | Lọc `?status=&request_type=&branch_id=&employee_id=` |
 | GET | `/requests/:id` | người tạo, người có quyền duyệt | Kèm lịch sử duyệt |

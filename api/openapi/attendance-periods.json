@@ -51,6 +51,25 @@
             "description": "Lọc theo trạng thái."
           },
           {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "example": 2027
+            },
+            "description": "Kỳ có ít nhất một ngày trong năm này."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tìm gần đúng theo tên kỳ: không cần dấu, gõ một phần, sai vài ký tự vẫn ra."
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,

@@ -57,6 +57,36 @@
             "description": "Lọc theo phòng ban."
           },
           {
+            "name": "position_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Lọc theo chức danh."
+          },
+          {
+            "name": "hired_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vào làm từ ngày này trở đi."
+          },
+          {
+            "name": "hired_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vào làm đến hết ngày này."
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,

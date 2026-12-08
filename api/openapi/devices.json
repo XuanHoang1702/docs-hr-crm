@@ -47,6 +47,21 @@
             "description": "Lọc theo chi nhánh."
           },
           {
+            "name": "integration",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "push",
+                "pull",
+                "vendor_db",
+                "file_import"
+              ]
+            },
+            "description": "Lọc theo cách lấy dữ liệu."
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,

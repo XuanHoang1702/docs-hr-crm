@@ -52,6 +52,16 @@
             "description": "Lọc theo vai trò."
           },
           {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Tài khoản gắn với chi nhánh này."
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,

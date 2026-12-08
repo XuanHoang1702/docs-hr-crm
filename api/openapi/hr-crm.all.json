@@ -2927,6 +2927,36 @@
             "description": "Lọc theo phòng ban."
           },
           {
+            "name": "position_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Lọc theo chức danh."
+          },
+          {
+            "name": "hired_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vào làm từ ngày này trở đi."
+          },
+          {
+            "name": "hired_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Vào làm đến hết ngày này."
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -3810,6 +3840,21 @@
             "description": "Lọc theo chi nhánh."
           },
           {
+            "name": "integration",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "push",
+                "pull",
+                "vendor_db",
+                "file_import"
+              ]
+            },
+            "description": "Lọc theo cách lấy dữ liệu."
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -4669,6 +4714,25 @@
             "description": "Lọc theo nhân viên."
           },
           {
+            "name": "active_on",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Chỉ lấy ánh xạ còn hiệu lực vào ngày này."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tìm gần đúng theo mã trên máy, mã và tên nhân viên: không cần dấu, gõ một phần, sai vài ký tự vẫn ra."
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -5477,6 +5541,16 @@
               ]
             },
             "description": "Lọc theo vai trò."
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Tài khoản gắn với chi nhánh này."
           },
           {
             "name": "status",
@@ -6333,6 +6407,35 @@
             "description": "Lọc theo năm."
           },
           {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Từ ngày này trở đi."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Đến hết ngày này."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tìm gần đúng theo tên ngày lễ: không cần dấu, gõ một phần, sai vài ký tự vẫn ra."
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -7102,6 +7205,25 @@
               ]
             },
             "description": "Lọc theo trạng thái."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "example": 2027
+            },
+            "description": "Kỳ có ít nhất một ngày trong năm này."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tìm gần đúng theo tên kỳ: không cần dấu, gõ một phần, sai vài ký tự vẫn ra."
           },
           {
             "name": "page",
@@ -7886,6 +8008,20 @@
               ]
             },
             "description": "Lọc theo loại đơn."
+          },
+          {
+            "name": "approver_role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "branch_manager",
+                "hr",
+                "admin"
+              ]
+            },
+            "description": "Lọc theo vai trò duyệt."
           },
           {
             "name": "page",

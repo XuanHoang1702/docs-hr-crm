@@ -159,7 +159,7 @@ const employeePaths = crud({
   path: '/employees', tag: 'Nhân viên', folder: `${ORG}/Nhân viên`, name: 'nhân viên', schema: 'Employee', roles: HR,
   create: object(Object.fromEntries(Object.entries(employeeFields).filter(([name]) => name !== 'code')), ['full_name', 'branch_id', 'department_id']),
   update: partial(object(employeeFields), { status: oneOf(['active', 'on_leave'], 'Cho nghỉ việc thì dùng /terminate. Đặt `active` cho người đã nghỉ là nhận lại: `terminated_on` tự xoá.') }),
-  filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), query('department_id', { type: 'string', format: 'uuid' }, 'Lọc theo phòng ban.'), statusFilter(EMPLOYEE_STATUS), Q('mã, họ tên, số điện thoại, email')],
+  filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), query('department_id', { type: 'string', format: 'uuid' }, 'Lọc theo phòng ban.'), query('position_id', { type: 'string', format: 'uuid' }, 'Lọc theo chức danh.'), query('hired_from', { type: 'string', format: 'date' }, 'Vào làm từ ngày này trở đi.'), query('hired_to', { type: 'string', format: 'date' }, 'Vào làm đến hết ngày này.'), statusFilter(EMPLOYEE_STATUS), Q('mã, họ tên, số điện thoại, email')],
   remove: false,
   notes: { create: 'Không gửi `code`: server tự sinh mã theo dạng `<mã phòng ban>-<6 số và chữ ngẫu nhiên>`, ví dụ `LE_TAN-3FA9C2`.', update: 'Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`).' },
 })
@@ -204,7 +204,7 @@ const devices = {
     path: '/devices', tag: 'Máy chấm công', folder: `${ORG}/Máy chấm công`, name: 'máy chấm công', schema: 'Device', roles: HR,
     create: object(deviceFields, ['branch_id', 'serial', 'integration']),
     update: partial(object(deviceFields), { status: oneOf(ACTIVE) }),
-    filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), statusFilter(ACTIVE), Q('serial và tên')],
+    filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), query('integration', { type: 'string', enum: ['push', 'pull', 'vendor_db', 'file_import'] }, 'Lọc theo cách lấy dữ liệu.'), statusFilter(ACTIVE), Q('serial và tên')],
     remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu máy còn ánh xạ mã.',
   }),
 }
@@ -225,7 +225,7 @@ const mappings = {
   paths: crud({
     path: '/device-user-mappings', tag: 'Gán mã máy', folder: `${ORG}/Gán mã máy`, name: 'gán mã máy', schema: 'DeviceUserMapping', roles: HR,
     create: object(mappingFields, ['device_id', 'device_user_id', 'employee_id', 'effective_from']),
-    filters: [query('device_id', { type: 'string', format: 'uuid' }, 'Lọc theo máy.'), query('employee_id', { type: 'string', format: 'uuid' }, 'Lọc theo nhân viên.')],
+    filters: [query('device_id', { type: 'string', format: 'uuid' }, 'Lọc theo máy.'), query('employee_id', { type: 'string', format: 'uuid' }, 'Lọc theo nhân viên.'), query('active_on', { type: 'string', format: 'date' }, 'Chỉ lấy ánh xạ còn hiệu lực vào ngày này.'), Q('mã trên máy, mã và tên nhân viên')],
     remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database.',
     notes: { create: 'Cùng một mã trên cùng một máy mà khoảng ngày chồng nhau trả 409.' },
   }),
@@ -253,7 +253,7 @@ const users = {
     path: '/users', tag: 'Tài khoản', folder: `${ORG}/Tài khoản`, name: 'tài khoản', schema: 'User', roles: 'admin',
     create: object(userFields, ['email', 'name', 'password', 'role']),
     update: partial(object(userFields), { status: oneOf(USER_STATUS) }),
-    filters: [query('role', { type: 'string', enum: ROLES }, 'Lọc theo vai trò.'), statusFilter(USER_STATUS), Q('email và tên')],
+    filters: [query('role', { type: 'string', enum: ROLES }, 'Lọc theo vai trò.'), query('branch_id', { type: 'string', format: 'uuid' }, 'Tài khoản gắn với chi nhánh này.'), statusFilter(USER_STATUS), Q('email và tên')],
     remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự xoá chính mình (409).',
     notes: { update: 'Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. Không ai tự đổi vai trò hay tự khoá chính mình (409).' },
   }),
@@ -267,7 +267,7 @@ const holidays = {
   schemas: { Holiday: object({ id: uuid(), ...holidayFields }) },
   paths: crud({
     path: '/holidays', tag: 'Ngày lễ', folder: `${ATT}/Ngày lễ`, name: 'ngày lễ', schema: 'Holiday', roles: HR,
-    create: object(holidayFields), filters: [query('year', { type: 'integer', example: 2027 }, 'Lọc theo năm.')], remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Sau đó tạo lại được cùng ngày.',
+    create: object(holidayFields), filters: [query('year', { type: 'integer', example: 2027 }, 'Lọc theo năm.'), query('from', { type: 'string', format: 'date' }, 'Từ ngày này trở đi.'), query('to', { type: 'string', format: 'date' }, 'Đến hết ngày này.'), Q('tên ngày lễ')], remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Sau đó tạo lại được cùng ngày.',
   }),
 }
 
@@ -278,7 +278,7 @@ const periods = {
   schemas: { AttendancePeriod: object({ id: uuid(), ...periodFields, status: oneOf(PERIOD_STATUS), closed_at: nullable(instant('Lúc chốt kỳ.')) }) },
   paths: crud({
     path: '/attendance-periods', tag: 'Kỳ công', folder: `${ATT}/Kỳ công`, name: 'kỳ công', schema: 'AttendancePeriod', roles: HR,
-    create: object(periodFields), filters: [statusFilter(PERIOD_STATUS)],
+    create: object(periodFields), filters: [statusFilter(PERIOD_STATUS), query('year', { type: 'integer', example: 2027 }, 'Kỳ có ít nhất một ngày trong năm này.'), Q('tên kỳ')],
     remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Chỉ xoá được kỳ đang `open` (kỳ khác trả 409); trả 409 nếu kỳ đã có ngày công hoặc bảng công.',
     notes: { create: 'Kỳ mới ở trạng thái `open`. Hai kỳ chồng ngày trả 409.', update: 'Chỉ sửa được kỳ đang `open` (kỳ khác trả 409).' },
   }),
@@ -295,7 +295,7 @@ const flows = {
     path: '/approval-flows', tag: 'Luồng duyệt đơn', folder: `${REQ}/Luồng duyệt đơn`, name: 'bước duyệt', schema: 'ApprovalFlow', roles: HR,
     create: object({ request_type: oneOf(REQUEST_TYPES), approver_role: oneOf(APPROVERS) }),
     update: object({ approver_role: oneOf(APPROVERS) }),
-    filters: [query('request_type', { type: 'string', enum: REQUEST_TYPES }, 'Lọc theo loại đơn.')],
+    filters: [query('request_type', { type: 'string', enum: REQUEST_TYPES }, 'Lọc theo loại đơn.'), query('approver_role', { type: 'string', enum: ['branch_manager', 'hr', 'admin'] }, 'Lọc theo vai trò duyệt.')],
     remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Chỉ xoá được bước cuối của loại đơn (bước khác trả 409), nên các bước luôn liền nhau.',
     notes: { create: 'Bước mới luôn nối vào cuối.', update: 'Chỉ đổi được vai trò duyệt.' },
   }),

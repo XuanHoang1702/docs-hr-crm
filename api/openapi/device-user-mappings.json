@@ -57,6 +57,25 @@
             "description": "Lọc theo nhân viên."
           },
           {
+            "name": "active_on",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Chỉ lấy ánh xạ còn hiệu lực vào ngày này."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tìm gần đúng theo mã trên máy, mã và tên nhân viên: không cần dấu, gõ một phần, sai vài ký tự vẫn ra."
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,

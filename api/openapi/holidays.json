@@ -47,6 +47,35 @@
             "description": "Lọc theo năm."
           },
           {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Từ ngày này trở đi."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Đến hết ngày này."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Tìm gần đúng theo tên ngày lễ: không cần dấu, gõ một phần, sai vài ký tự vẫn ra."
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,

@@ -8,8 +8,8 @@ Bảng: `holidays`, `raw_punches`, `attendance_periods`, `attendance_days`, `tim
 
 | Method | Đường dẫn | Ai | Ý nghĩa |
 |---|---|---|---|
-| CRUD | `/holidays` | HR, AD | **Đã có.** Ngày lễ theo luật Việt Nam, chung cho mọi chi nhánh, luôn hưởng lương. Tạo với `holiday_date`, `name`; một ngày chỉ có một dòng (trùng trả 409). Lọc `?year=`. `DELETE` là xoá mềm (ghi `deleted_at`); sau đó tạo lại được cùng ngày. HR nhập mỗi năm vì Tết, Giỗ Tổ theo âm lịch và ngày nghỉ bù do Chính phủ công bố |
-| CRUD | `/attendance-periods` | HR, AD | **Đã có.** Kỳ công: tạo với `name`, `start_date`, `end_date`; kỳ mới ở trạng thái `open`. Hai kỳ chồng ngày trả 409. Chỉ kỳ `open` mới sửa hoặc xoá được (kỳ khác trả 409); `DELETE` là xoá mềm (ghi `deleted_at`), và trả 409 nếu kỳ đã có ngày công hoặc bảng công. Lọc `?status=` |
+| CRUD | `/holidays` | HR, AD | **Đã có.** Ngày lễ theo luật Việt Nam, chung cho mọi chi nhánh, luôn hưởng lương. Tạo với `holiday_date`, `name`; một ngày chỉ có một dòng (trùng trả 409). Lọc `?year=`, `?from=&to=` (khoảng ngày), `?q=` (tên). `DELETE` là xoá mềm (ghi `deleted_at`); sau đó tạo lại được cùng ngày. HR nhập mỗi năm vì Tết, Giỗ Tổ theo âm lịch và ngày nghỉ bù do Chính phủ công bố |
+| CRUD | `/attendance-periods` | HR, AD | **Đã có.** Kỳ công: tạo với `name`, `start_date`, `end_date`; kỳ mới ở trạng thái `open`. Hai kỳ chồng ngày trả 409. Chỉ kỳ `open` mới sửa hoặc xoá được (kỳ khác trả 409); `DELETE` là xoá mềm (ghi `deleted_at`), và trả 409 nếu kỳ đã có ngày công hoặc bảng công. Lọc `?status=`, `?year=` (kỳ có ngày trong năm đó), `?q=` (tên) |
 | POST | `/punches/import` | HR, AD | Tải file của một máy. Server lưu lại file gốc, ghi lượt chấm và trả ngay kết quả đếm |
 | GET | `/punches` | NV xem của mình; QL, HR, AD | Lọc `?employee_id=&from=&to=` |
 | GET | `/punches/unmapped` | HR, AD | Lượt chấm chưa biết của ai, gom theo máy và mã |
