@@ -17,7 +17,7 @@ Các bất biến lấy từ tài liệu DDD. Cột "Ai giữ" cho biết databa
 | Chỉ kỳ công đang `open` mới sửa hoặc xoá được | Service, đã thử |
 | Không ai tự đổi vai trò hay tự khoá tài khoản của chính mình | Service, đã thử |
 | Mỗi thao tác ghi để lại một dòng nhật ký, cùng transaction | Service, đã thử |
-| Chỉ xoá mềm: xoá là đổi `status` hoặc ghi `deleted_at`, không dòng nào rời database; dòng đã xoá không hiện qua API và không chặn việc tạo lại cùng mã | Câu SQL và database (ràng buộc chống trùng chỉ tính dòng chưa xoá), đã thử |
+| Chỉ xoá mềm: xoá là ghi `deleted_at`, không dòng nào rời database; dòng đã xoá không hiện qua API và không chặn việc tạo lại cùng mã | Câu SQL và database (ràng buộc chống trùng chỉ tính dòng chưa xoá), đã thử |
 | Lượt chấm thô chỉ thêm, không sửa, không xoá, không `TRUNCATE` | Database (trigger), đã thử |
 | Không ghi, không rút, không đưa ngày công vào kỳ đã chốt | Database (trigger), đã thử |
 | Nhân viên đã nghỉ việc không được đổi chi nhánh, không cho nghỉ lần nữa; ngày nghỉ không ở tương lai và không trước ngày vào làm | Service, đã thử |

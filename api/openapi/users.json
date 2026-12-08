@@ -3,7 +3,7 @@
   "info": {
     "title": "HR CRM – Tài khoản",
     "version": "0.1.0",
-    "description": "API nhân sự và chấm công. Hệ thống chỉ xoá mềm: DELETE đổi trạng thái hoặc ghi deleted_at, không dòng nào bị xoá khỏi database. Mọi response theo khuôn { success, status, data } (danh sách thêm pagination); lỗi theo khuôn { success, status, code, message }. Chi tiết: docs/api/."
+    "description": "API nhân sự và chấm công. Hệ thống chỉ xoá mềm: DELETE ghi deleted_at, không dòng nào bị xoá khỏi database. Mọi response theo khuôn { success, status, data } (danh sách thêm pagination); lỗi theo khuôn { success, status, code, message }. Chi tiết: docs/api/."
   },
   "servers": [
     {
@@ -740,7 +740,7 @@
         "x-apidog-folder": "Organization/Tài khoản",
         "summary": "Xoá tài khoản",
         "operationId": "deleteUser",
-        "description": "Vai trò: admin. Không xoá hẳn: đổi sang `locked`, tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự khoá chính mình (409).",
+        "description": "Vai trò: admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự xoá chính mình (409).",
         "parameters": [
           {
             "name": "id",

@@ -59,14 +59,14 @@ Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Vai trò: NV
 
 | Method | Đường dẫn | Ai | Việc | Trạng thái |
 |---|---|---|---|---|
-| CRUD | `/branches` | HR, AD | Chi nhánh và giờ làm việc; xoá là đổi sang `inactive` | Đã có |
-| CRUD | `/departments` | HR, AD | Phòng ban; xoá là đổi sang `inactive` | Đã có |
+| CRUD | `/branches` | HR, AD | Chi nhánh và giờ làm việc; xoá mềm | Đã có |
+| CRUD | `/departments` | HR, AD | Phòng ban; xoá mềm | Đã có |
 | CRUD | `/positions` | HR, AD | Chức danh; xoá mềm | Đã có |
 | CRUD trừ xoá | `/employees` | HR, AD | Nhân viên; đổi `branch_id` là điều chuyển | Đã có |
 | POST | `/employees/:id/terminate` | HR, AD | Cho nghỉ việc (thay cho xoá) | Đã có |
-| CRUD | `/devices` | HR, AD | Máy chấm công; xoá là đổi sang `inactive` | Đã có |
+| CRUD | `/devices` | HR, AD | Máy chấm công; xoá mềm | Đã có |
 | CRUD | `/device-user-mappings` | HR, AD | Mã trên máy ứng với nhân viên nào, từ ngày nào | Đã có |
-| CRUD | `/users` | AD | Tài khoản đăng nhập; xoá là khoá | Đã có |
+| CRUD | `/users` | AD | Tài khoản đăng nhập; xoá mềm | Đã có |
 
 ### Attendance — [attendance.md](attendance.md)
 

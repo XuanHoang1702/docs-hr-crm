@@ -116,7 +116,7 @@ const branches = {
     create: object(branchFields, ['code', 'name', 'work_start_time', 'work_end_time', 'work_weekdays']),
     update: partial(object(branchFields), { status: oneOf(ACTIVE) }),
     filters: [statusFilter(ACTIVE), Q('mã và tên')],
-    remove: 'Không xoá hẳn: đổi sang `inactive`. Trả 409 nếu còn nhân viên đang làm, máy đang bật hoặc tài khoản đang hoạt động.',
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy hoặc tài khoản chưa xoá.',
     notes: { update: 'Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại).' },
   }),
 }
@@ -130,7 +130,7 @@ const departments = {
     create: object(codeName('CHUYEN_MON', 'Chuyên môn')),
     update: partial(object(codeName('CHUYEN_MON', 'Chuyên môn')), { status: oneOf(ACTIVE) }),
     filters: [statusFilter(ACTIVE), Q('mã và tên')],
-    remove: 'Không xoá hẳn: đổi sang `inactive`. Trả 409 nếu còn nhân viên đang làm.',
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm.',
   }),
 }
 
@@ -146,7 +146,7 @@ const positions = {
 
 const EMPLOYEE_STATUS = ['active', 'on_leave', 'terminated']
 const employeeFields = {
-  code: text('Mã nhân viên, không trùng.', 'NV001'),
+  code: text('Mã nhân viên, không trùng. Chỉ sửa được; khi tạo server tự sinh.', 'LE_TAN-3FA9C2'),
   full_name: text('', 'Nguyễn Thị Hồng Ánh'),
   phone: nullable(text('')),
   email: nullable(text('')),
@@ -157,17 +157,17 @@ const employeeFields = {
 }
 const employeePaths = crud({
   path: '/employees', tag: 'Nhân viên', folder: `${ORG}/Nhân viên`, name: 'nhân viên', schema: 'Employee', roles: HR,
-  create: object(employeeFields, ['code', 'full_name', 'branch_id', 'department_id']),
+  create: object(Object.fromEntries(Object.entries(employeeFields).filter(([name]) => name !== 'code')), ['full_name', 'branch_id', 'department_id']),
   update: partial(object(employeeFields), { status: oneOf(['active', 'on_leave'], 'Cho nghỉ việc thì dùng /terminate. Đặt `active` cho người đã nghỉ là nhận lại: `terminated_on` tự xoá.') }),
   filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), query('department_id', { type: 'string', format: 'uuid' }, 'Lọc theo phòng ban.'), statusFilter(EMPLOYEE_STATUS), Q('mã, họ tên, số điện thoại, email')],
   remove: false,
-  notes: { update: 'Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`).' },
+  notes: { create: 'Không gửi `code`: server tự sinh mã theo dạng `<mã phòng ban>-<6 số và chữ ngẫu nhiên>`, ví dụ `LE_TAN-3FA9C2`.', update: 'Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`).' },
 })
 const employees = {
   file: 'employees', title: 'Nhân viên',
   schemas: {
     Employee: object({
-      id: uuid(), code: str('', { example: 'NV001' }), full_name: str(), phone: nullable(str()), email: nullable(str()),
+      id: uuid(), code: str('', { example: 'LE_TAN-3FA9C2' }), full_name: str(), phone: nullable(str()), email: nullable(str()),
       branch: ref('Reference'), department: ref('Reference'), position: nullableRef('Reference', 'null khi chưa có chức danh.'),
       hired_on: nullable(date()), terminated_on: nullable(date('Ngày làm việc cuối cùng.')), status: oneOf(EMPLOYEE_STATUS), created_at: instant(), updated_at: instant(),
     }),
@@ -205,7 +205,7 @@ const devices = {
     create: object(deviceFields, ['branch_id', 'serial', 'integration']),
     update: partial(object(deviceFields), { status: oneOf(ACTIVE) }),
     filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), statusFilter(ACTIVE), Q('serial và tên')],
-    remove: 'Không xoá hẳn: đổi sang `inactive`.',
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu máy còn ánh xạ mã.',
   }),
 }
 
@@ -254,7 +254,7 @@ const users = {
     create: object(userFields, ['email', 'name', 'password', 'role']),
     update: partial(object(userFields), { status: oneOf(USER_STATUS) }),
     filters: [query('role', { type: 'string', enum: ROLES }, 'Lọc theo vai trò.'), statusFilter(USER_STATUS), Q('email và tên')],
-    remove: 'Không xoá hẳn: đổi sang `locked`, tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự khoá chính mình (409).',
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự xoá chính mình (409).',
     notes: { update: 'Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. Không ai tự đổi vai trò hay tự khoá chính mình (409).' },
   }),
 }
@@ -346,7 +346,7 @@ const document = (title, modules) => ({
   openapi: '3.0.3',
   info: {
     title, version: '0.1.0',
-    description: 'API nhân sự và chấm công. Hệ thống chỉ xoá mềm: DELETE đổi trạng thái hoặc ghi deleted_at, không dòng nào bị xoá khỏi database. Mọi response theo khuôn { success, status, data } (danh sách thêm pagination); lỗi theo khuôn { success, status, code, message }. Chi tiết: docs/api/.',
+    description: 'API nhân sự và chấm công. Hệ thống chỉ xoá mềm: DELETE ghi deleted_at, không dòng nào bị xoá khỏi database. Mọi response theo khuôn { success, status, data } (danh sách thêm pagination); lỗi theo khuôn { success, status, code, message }. Chi tiết: docs/api/.',
   },
   servers: [
     { url: 'http://127.0.0.1:8081/api/v1', description: 'Backend chạy bằng docker compose (API_PORT trong hr_crm_be/.env)' },

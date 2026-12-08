@@ -21,9 +21,9 @@ Giai đoạn 5 là lõi và rủi ro nhất. Hàm tính nên nhận đầu vào 
 
 Cách thêm một tài nguyên vào code hiện tại:
 
-1. Viết câu SQL trong `hr_crm_be/src/db/queries/<tên>.sql`, chỉ chọn `uuid`, không chọn `id` ra ngoài: `List…` (có lọc theo `uuid` để đọc một bản ghi, `LIMIT`/`OFFSET`, và `search_match` nếu có `?q=`), `Count…`, `Create…`, `Update…`, và `Delete…` (một câu `UPDATE … SET deleted_at = now()`, không bao giờ `DELETE`) nếu bảng không có cột `status`; khi đó mọi câu khác phải lọc `deleted_at IS NULL`. Thêm tên bảng vào câu `RecordAudit` trong `audit_logs.sql`.
+1. Viết câu SQL trong `hr_crm_be/src/db/queries/<tên>.sql`, chỉ chọn `uuid`, không chọn `id` ra ngoài: `List…` (có lọc theo `uuid` để đọc một bản ghi, `LIMIT`/`OFFSET`, và `search_match` nếu có `?q=`), `Count…`, `Create…`, `Update…`, và `Delete…` (một câu `UPDATE … SET deleted_at = now()`, không bao giờ `DELETE`); mọi câu khác phải lọc `deleted_at IS NULL`. Thêm tên bảng vào câu `RecordAudit` trong `audit_logs.sql`.
 2. Chạy `docker compose run --rm sqlc generate`.
-3. Thêm một file cùng tên ở mỗi tầng: `pkg/entities`, `repository`, `service`, `handler`, `routes`, `module`. Chép từ một tài nguyên có sẵn, ví dụ `department` (có `status`) hoặc `position` (xoá mềm bằng `deleted_at`). Dùng lại phần chung: `Params<PageQuery>`, `validation::page`, `res::paged` cho phân trang; `Id`, `Body` để đọc request; `repository::lock` trước khi sửa; `service::audit::record` sau khi ghi.
+3. Thêm một file cùng tên ở mỗi tầng: `pkg/entities`, `repository`, `service`, `handler`, `routes`, `module`. Chép từ một tài nguyên có sẵn, ví dụ `department` (có `status`) hoặc `position` (không có `status`). Dùng lại phần chung: `Params<PageQuery>`, `validation::page`, `res::paged` cho phân trang; `Id`, `Body` để đọc request; `repository::lock` trước khi sửa; `service::audit::record` sau khi ghi.
 4. Thêm một dòng vào `src/app.rs`, trong nhóm vai trò được phép.
 5. Thêm test cho quy tắc mới trong `src/tests` và ghi endpoint vào file nghiệp vụ tương ứng trong `docs/api/`, kèm một dòng trong bảng endpoint của [api-contract.md](api-contract.md).
 

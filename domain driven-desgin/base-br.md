@@ -68,7 +68,7 @@ Dùng thống nhất trong tài liệu, code, và khi trao đổi với HR.
 | `Device` (gồm các `UserMapping`) | Một mã trên máy tại một thời điểm chỉ ứng với **một** nhân viên. Máy chỉ gắn với chi nhánh đang hoạt động |
 | `User` (tài khoản đăng nhập) | Một vai trò mỗi tài khoản. Quản lý chi nhánh bắt buộc gắn với một chi nhánh. Không ai tự đổi vai trò hay tự khoá chính mình. Không xoá tài khoản, chỉ khoá; khoá hoặc đổi mật khẩu thì mọi phiên đăng nhập của tài khoản kết thúc ngay |
 
-**Chung cho mọi aggregate:** hệ thống chỉ xoá mềm. Xoá là đổi trạng thái (`inactive`, `locked`) hoặc, với bảng không có trạng thái, ghi thời điểm xoá (`deleted_at`); không dòng nào bị xoá khỏi database, và dòng đã xoá kiểu thứ hai không còn hiện ra cho người dùng.
+**Chung cho mọi aggregate:** hệ thống chỉ xoá mềm. Xoá là ghi thời điểm xoá (`deleted_at`); không dòng nào bị xoá khỏi database, và dòng đã xoá không còn hiện ra cho người dùng. Trạng thái `inactive`, `locked` chỉ là tạm ngừng, không phải xoá.
 
 **Chung cho mọi aggregate:** mỗi lần tạo, sửa, xoá ghi một dòng nhật ký (ai, lúc nào, trước và sau) trong cùng transaction với thay đổi đó. Không có nhật ký thì không có thay đổi.
 

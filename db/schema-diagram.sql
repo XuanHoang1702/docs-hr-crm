@@ -1,6 +1,16 @@
 -- HR CRM: tables and relationships, for diagram tools (PostgreSQL syntax).
 -- Taken from the dev database on 2026-12-08. Left out: CHECK and EXCLUDE constraints, indexes, triggers, functions.
 
+CREATE TABLE _sqlx_migrations (
+  version bigint NOT NULL,
+  description text NOT NULL,
+  installed_on timestamp with time zone DEFAULT now() NOT NULL,
+  success boolean NOT NULL,
+  checksum bytea NOT NULL,
+  execution_time bigint NOT NULL,
+  PRIMARY KEY (version)
+);
+
 CREATE TABLE approval_flows (
   id bigint NOT NULL,
   uuid uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -87,7 +97,7 @@ CREATE TABLE branches (
   status text DEFAULT 'active'NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
-  CONSTRAINT branches_code_key UNIQUE (code),
+  deleted_at timestamp with time zone,
   PRIMARY KEY (id),
   CONSTRAINT branches_uuid_key UNIQUE (uuid)
 );
@@ -98,7 +108,7 @@ CREATE TABLE departments (
   code text NOT NULL,
   name text NOT NULL,
   status text DEFAULT 'active'NOT NULL,
-  CONSTRAINT departments_code_key UNIQUE (code),
+  deleted_at timestamp with time zone,
   PRIMARY KEY (id),
   CONSTRAINT departments_uuid_key UNIQUE (uuid)
 );
@@ -128,8 +138,8 @@ CREATE TABLE devices (
   status text DEFAULT 'active'NOT NULL,
   last_seen_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
+  deleted_at timestamp with time zone,
   PRIMARY KEY (id),
-  CONSTRAINT devices_serial_key UNIQUE (serial),
   CONSTRAINT devices_uuid_key UNIQUE (uuid)
 );
 
@@ -259,8 +269,7 @@ CREATE TABLE users (
   last_login_at timestamp with time zone,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   search_doc text,
-  CONSTRAINT users_email_key UNIQUE (email),
-  CONSTRAINT users_employee_id_key UNIQUE (employee_id),
+  deleted_at timestamp with time zone,
   PRIMARY KEY (id),
   CONSTRAINT users_uuid_key UNIQUE (uuid)
 );

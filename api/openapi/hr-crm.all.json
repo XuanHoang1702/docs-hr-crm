@@ -3,7 +3,7 @@
   "info": {
     "title": "HR CRM API",
     "version": "0.1.0",
-    "description": "API nhân sự và chấm công. Hệ thống chỉ xoá mềm: DELETE đổi trạng thái hoặc ghi deleted_at, không dòng nào bị xoá khỏi database. Mọi response theo khuôn { success, status, data } (danh sách thêm pagination); lỗi theo khuôn { success, status, code, message }. Chi tiết: docs/api/."
+    "description": "API nhân sự và chấm công. Hệ thống chỉ xoá mềm: DELETE ghi deleted_at, không dòng nào bị xoá khỏi database. Mọi response theo khuôn { success, status, data } (danh sách thêm pagination); lỗi theo khuôn { success, status, code, message }. Chi tiết: docs/api/."
   },
   "servers": [
     {
@@ -1199,7 +1199,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Xoá chi nhánh",
         "operationId": "deleteBranch",
-        "description": "Vai trò: hr, admin. Không xoá hẳn: đổi sang `inactive`. Trả 409 nếu còn nhân viên đang làm, máy đang bật hoặc tài khoản đang hoạt động.",
+        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy hoặc tài khoản chưa xoá.",
         "parameters": [
           {
             "name": "id",
@@ -1985,7 +1985,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Xoá phòng ban",
         "operationId": "deleteDepartment",
-        "description": "Vai trò: hr, admin. Không xoá hẳn: đổi sang `inactive`. Trả 409 nếu còn nhân viên đang làm.",
+        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm.",
         "parameters": [
           {
             "name": "id",
@@ -3086,7 +3086,7 @@
         "x-apidog-folder": "Organization/Nhân viên",
         "summary": "Tạo nhân viên",
         "operationId": "createEmployee",
-        "description": "Vai trò: hr, admin.",
+        "description": "Vai trò: hr, admin. Không gửi `code`: server tự sinh mã theo dạng `<mã phòng ban>-<6 số và chữ ngẫu nhiên>`, ví dụ `LE_TAN-3FA9C2`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3094,12 +3094,6 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "code": {
-                    "type": "string",
-                    "description": "Mã nhân viên, không trùng.",
-                    "maxLength": 255,
-                    "example": "NV001"
-                  },
                   "full_name": {
                     "type": "string",
                     "maxLength": 255,
@@ -3140,7 +3134,6 @@
                   }
                 },
                 "required": [
-                  "code",
                   "full_name",
                   "branch_id",
                   "department_id"
@@ -3433,9 +3426,9 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "description": "Mã nhân viên, không trùng.",
+                    "description": "Mã nhân viên, không trùng. Chỉ sửa được; khi tạo server tự sinh.",
                     "maxLength": 255,
-                    "example": "NV001"
+                    "example": "LE_TAN-3FA9C2"
                   },
                   "full_name": {
                     "type": "string",
@@ -4500,7 +4493,7 @@
         "x-apidog-folder": "Organization/Máy chấm công",
         "summary": "Xoá máy chấm công",
         "operationId": "deleteDevice",
-        "description": "Vai trò: hr, admin. Không xoá hẳn: đổi sang `inactive`.",
+        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu máy còn ánh xạ mã.",
         "parameters": [
           {
             "name": "id",
@@ -6174,7 +6167,7 @@
         "x-apidog-folder": "Organization/Tài khoản",
         "summary": "Xoá tài khoản",
         "operationId": "deleteUser",
-        "description": "Vai trò: admin. Không xoá hẳn: đổi sang `locked`, tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự khoá chính mình (409).",
+        "description": "Vai trò: admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự xoá chính mình (409).",
         "parameters": [
           {
             "name": "id",
@@ -9092,7 +9085,7 @@
           },
           "code": {
             "type": "string",
-            "example": "NV001"
+            "example": "LE_TAN-3FA9C2"
           },
           "full_name": {
             "type": "string"
