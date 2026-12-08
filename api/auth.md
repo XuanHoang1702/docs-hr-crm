@@ -2,7 +2,7 @@
 
 [← Tổng quan API](api-contract.md)
 
-Cột "Ai" dùng: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. Phạm vi dữ liệu của từng vai trò ở [auth.md](auth.md#xác-thực-và-phân-quyền).
+Cột "Ai" ghi bốn vai trò có sẵn: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. Đó là mặc định: endpoint đã có kiểm tra theo **quyền** của vai trò (`<tài nguyên>.read` để xem, `.write` để ghi), và admin đổi được quyền của từng vai trò, tạo vai trò mới. Chi tiết ở [auth.md](auth.md#xác-thực-và-phân-quyền).
 
 ## Endpoint
 
@@ -12,7 +12,9 @@ Cột "Ai" dùng: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin
 | POST | `/auth/login` | công khai | **Đã có.** Gửi `email`, `password`; trả cặp token |
 | POST | `/auth/refresh` | công khai | **Đã có.** Gửi `refresh_token`; trả cặp token mới, cặp cũ hết hiệu lực ngay |
 | POST | `/auth/logout` | đã đăng nhập | **Đã có.** Kết thúc phiên của thiết bị đang gọi; các thiết bị khác không bị ảnh hưởng |
-| GET | `/auth/me` | đã đăng nhập | **Đã có.** Tài khoản, vai trò, nhân viên gắn kèm, chi nhánh được xem (`null` là mọi chi nhánh) |
+| GET | `/auth/me` | đã đăng nhập | **Đã có.** Tài khoản, vai trò, nhân viên gắn kèm, chi nhánh được xem, phạm vi dữ liệu và danh sách quyền |
+| GET | `/permissions` | `role.read` | **Đã có.** Danh mục quyền, chia nhóm; do code định nghĩa, chỉ đọc |
+| CRUD | `/roles` | `role.read` / `role.write` | **Đã có.** Vai trò: `code`, `name`, `description`, `scope`, `permissions`. Lọc `?scope=`, `?q=` |
 | POST | `/auth/change-password` | đã đăng nhập | Đề xuất |
 
 Mọi endpoint trừ `/auth/login` và `/auth/refresh` yêu cầu header `Authorization: Bearer <access_token>`.
@@ -31,12 +33,14 @@ Kết quả của `/auth/login` và `/auth/refresh`:
 Kết quả của `/auth/me`:
 
 ```json
-{ "id": "<uuid>", "email": "admin@example.com", "name": "Admin", "role": "admin", "status": "active",
+{ "id": "<uuid>", "email": "admin@example.com", "name": "Admin",
+  "role": { "id": "<uuid>", "code": "admin", "name": "Quản trị hệ thống" }, "status": "active",
   "employee": null, "branch": null,
-  "last_login_at": "2026-12-07T09:45:00Z", "created_at": "2026-12-07T06:50:31Z" }
+  "last_login_at": "2026-12-07T09:45:00Z", "created_at": "2026-12-07T06:50:31Z",
+  "scope": "all", "permissions": ["branch.read", "branch.write", "…"] }
 ```
 
-`/users` trả cùng hình dạng này.
+`/users` trả cùng hình dạng này, trừ `scope` và `permissions`. FE dùng `permissions` để ẩn hiện menu và nút; backend mới là nơi chặn.
 
 Cách token được quản lý để một token bị lộ không dùng được lâu:
 
@@ -45,7 +49,7 @@ Cách token được quản lý để một token bị lộ không dùng đượ
 - **Làm mới token thì phiên bản tăng 1**: access token và refresh token cũ hết hiệu lực ngay lập tức. FE gọi `/auth/refresh` khi access token sắp hết hạn hoặc khi nhận 401, rồi dùng cặp mới.
 - **Refresh token chỉ dùng được một lần.** Nếu một refresh token cũ bị gửi lại (dấu hiệu bị lộ), server xoá cả phiên: cả kẻ lấy trộm lẫn người dùng thật đều phải đăng nhập lại.
 - **Đăng xuất xoá phiên**, nên cả hai token chết ngay.
-- **Mỗi request, server đọc lại tài khoản**: tài khoản bị khoá bị từ chối 401 ngay, và vai trò mới có hiệu lực ngay, không cần đăng nhập lại.
+- **Mỗi request, server đọc lại tài khoản cùng vai trò của nó**: tài khoản bị khoá bị từ chối 401 ngay; đổi vai trò của tài khoản, hay đổi quyền của vai trò, có hiệu lực ngay ở request kế tiếp, không cần đăng nhập lại.
 - **Admin đặt lại mật khẩu hoặc khoá một tài khoản** thì mọi phiên của tài khoản đó, trên mọi thiết bị, bị xoá.
 - **Redis chỉ giữ mã băm của refresh token**, không giữ token gốc. Redis mất dữ liệu thì mọi người phải đăng nhập lại, không token cũ nào sống lại.
 - **Sai mật khẩu quá `MAX_LOGIN_FAILURES` lần** trong `LOGIN_FAILURE_WINDOW_SECS` giây thì email đó bị từ chối với 429 cho tới khi hết thời gian.
@@ -66,26 +70,66 @@ Tài khoản admin đầu tiên được tạo khi API khởi động từ `ADMI
 
 ## Xác thực và phân quyền
 
-**Đã có**, bản tối thiểu theo vai trò, áp cho cả xem lẫn ghi:
+**Đã có.** Thiết kế đầy đủ ở [tài liệu DDD về vai trò và quyền](../domain%20driven-desgin/role-permission.md).
 
-| Nhóm endpoint | Vai trò được gọi |
+Mỗi tài khoản có đúng một **vai trò**. Vai trò là dữ liệu do người dùng quản lý (`/roles`), gồm hai thứ độc lập:
+
+- **Quyền** (`permissions`): được làm gì. Mã dạng `<tài nguyên>.<hành động>`, lấy từ `GET /permissions`.
+- **Phạm vi dữ liệu** (`scope`): trên dữ liệu của ai.
+
+### Quyền
+
+| Nhóm endpoint | Quyền cần có |
 |---|---|
-| `/auth/logout`, `/auth/me` | Mọi tài khoản đã đăng nhập |
-| `/branches`, `/departments`, `/positions`, `/employees`, `/devices`, `/device-user-mappings`, `/holidays`, `/approval-flows`, `/attendance-periods` | `hr`, `admin` |
-| `/users` | `admin` |
+| `/auth/logout`, `/auth/me` | Chỉ cần đăng nhập |
+| `/branches`, `/departments`, `/positions`, `/employees`, `/holidays`, `/approval-flows`, `/users`, `/roles` | `GET` cần `<tên>.read`; method khác cần `<tên>.write`. Tên: `branch`, `department`, `position`, `employee`, `holiday`, `approval_flow`, `user`, `role` |
+| `/devices`, `/device-user-mappings` | `device.read` / `device.write` (mã trên máy là một phần của máy) |
+| `/attendance-periods` | `period.read` / `period.write` |
+| `/permissions` | `role.read` |
 
-Vai trò khác nhận 403 `COMMON_FORBIDDEN`. Vai trò được đọc từ database ở mỗi request, nên đổi vai trò có hiệu lực ngay. Tài khoản `employee` và `branch_manager` hiện chỉ gọi được `/auth/...`; quyền xem của họ đi cùng các màn hình của họ (ngày công, đơn).
+Thiếu quyền nhận 403 `COMMON_FORBIDDEN`. Danh mục có 34 quyền; ngoài `read`/`write` còn các quyền hành động dành cho endpoint chưa làm: `period.close`, `period.reopen`, `punch.read`, `punch.import`, `attendance.read`, `attendance.confirm`, `attendance.recalculate`, `timesheet.read`, `timesheet.generate`, `timesheet.confirm`, `request.read`, `request.create`, `request.approve`, `audit_log.read`.
 
-**Đề xuất**, phần còn lại: phạm vi theo chi nhánh. Schema có `users.role` (một vai trò mỗi tài khoản) và `users.branch_id` (chi nhánh tài khoản được xem; để trống là mọi chi nhánh). Từ đó:
+Quy tắc của một tập quyền (sai trả 400): mỗi mã phải có trong danh mục, không lặp, và quyền nào cũng phải kèm `.read` của cùng tài nguyên (`employee.write` cần `employee.read`).
 
-| Vai trò | Thấy dữ liệu của ai |
+### Phạm vi dữ liệu
+
+| `scope` của vai trò | Tài khoản thấy dữ liệu của ai | Tài khoản bắt buộc có |
+|---|---|---|
+| `own` | Chỉ nhân viên gắn với tài khoản | `employee_id` |
+| `branch` | Nhân viên của chi nhánh của tài khoản | `branch_id` |
+| `all` | Mọi chi nhánh; nhưng nếu tài khoản có `branch_id` thì chỉ chi nhánh đó | |
+
+- Phạm vi chỉ áp cho dữ liệu của nhân viên. **Đã áp** cho `/employees`; lượt chấm, ngày công, bảng công, đơn sẽ áp cùng lúc các endpoint đó được làm. Danh mục chung (chi nhánh, phòng ban, chức danh, ngày lễ, kỳ công, máy, tài khoản, vai trò) chỉ cần quyền.
+- Danh sách: server tự thu hẹp theo phạm vi, không tin tham số FE gửi. Lọc `?branch_id=` ngoài phạm vi trả `403`.
+- Một bản ghi ngoài phạm vi trả `404`, như thể không tồn tại.
+- Ghi: tài khoản phạm vi `branch` chỉ tạo, sửa nhân viên trong chi nhánh của mình và không điều chuyển người ra ngoài (403). Phạm vi `own` không ghi được dữ liệu nhân viên (403).
+- `/auth/me` trả `scope` là phạm vi đang áp cho tài khoản.
+
+### Vai trò có sẵn
+
+Migration tạo bốn vai trò. Ba vai trò sau sửa, xoá được qua `/roles`.
+
+| Vai trò | `scope` | Quyền mặc định |
+|---|---|---|
+| `admin` | `all` | **Vai trò hệ thống** (`is_system`): luôn có mọi quyền, kể cả quyền thêm vào code sau này. Chỉ đổi được tên và mô tả; không xoá được |
+| `hr` | `all` | Xem và ghi: chi nhánh, phòng ban, chức danh, nhân viên, máy, ngày lễ, kỳ công, luồng duyệt. Thêm `period.close`, `punch.*`, `attendance.read`, `attendance.recalculate`, `timesheet.read`, `timesheet.generate`, `request.*`, `role.read`, `audit_log.read` |
+| `branch_manager` | `branch` | `employee.read`, `period.read`, `punch.read`, `attendance.read`, `attendance.confirm`, `timesheet.read`, `timesheet.confirm`, `request.read`, `request.create`, `request.approve` |
+| `employee` | `own` | `period.read`, `punch.read`, `attendance.read`, `timesheet.read`, `request.read`, `request.create` |
+
+### Chống tự nâng quyền và mất quyền quản trị
+
+| Quy tắc | Trả về |
 |---|---|
-| `employee` | Chỉ nhân viên gắn với tài khoản (`users.employee_id`) |
-| `branch_manager` | Nhân viên của chi nhánh trong `users.branch_id`. Database bắt buộc quản lý chi nhánh phải có giá trị này |
-| `hr` | Mọi chi nhánh nếu `branch_id` để trống; chỉ một chi nhánh nếu có gán. Có quyền ghi dữ liệu nhân sự |
-| `admin` | Tất cả |
+| Tạo hoặc sửa vai trò: chỉ thêm được quyền mà chính người gọi đang có | 403 |
+| Tạo, sửa, xoá tài khoản: vai trò hiện tại và vai trò mới của tài khoản đó phải có tập quyền nằm trong tập quyền của người gọi. Nhờ vậy người có `user.write` không đặt lại được mật khẩu của admin để chiếm tài khoản | 403 |
+| Không ai tự đổi vai trò, tự khoá hay tự xoá chính mình | 409 |
+| Luôn còn ít nhất một tài khoản đang hoạt động có vai trò hệ thống: gỡ vai trò, khoá hay xoá tài khoản admin cuối cùng bị từ chối | 409 |
+| Vai trò hệ thống: không sửa `code`, `scope`, `permissions`; không xoá | 409 |
+| Xoá vai trò còn tài khoản hoặc bước duyệt đang dùng | 409 |
+| Đổi vai trò sang `branch` khi còn tài khoản chưa có chi nhánh; sang `own` khi còn tài khoản chưa gắn nhân viên | 409 |
+| Vai trò đang là người duyệt của một bước duyệt: bỏ `request.approve` hoặc đổi sang `own` | 409 |
 
-- Phạm vi do server áp, không tin tham số FE gửi. Lọc `?branch_id=` ngoài phạm vi trả `403`.
-- Endpoint ghi "NV xem của mình" dùng chung đường dẫn với QL và HR; server tự thu hẹp theo vai trò. Không có nhóm endpoint `/me/...` riêng.
+Các lỗi 409 trên dùng mã `COMMON_CONFLICT`, `message` nói rõ trường hợp.
+
 - Đăng nhập đã có; phiên đăng nhập nằm trong Redis, không nằm trong schema.
-- Hiện `hr` có gán `branch_id` vẫn thấy mọi chi nhánh: phạm vi chi nhánh chưa được áp.
+- FE giữ kết quả `/auth/me` cho tới khi tải lại trang, nên menu của một người đang mở trang chỉ đổi theo quyền mới sau khi họ tải lại; backend thì chặn ngay.

@@ -9,7 +9,7 @@ Mỗi giai đoạn chạy được độc lập và có tiêu chí xong. Thứ t
 | Giai đoạn | Nội dung | Xong khi |
 |---|---|---|
 | 0. Nền | Khung dự án, schema, nhân viên mẫu | **Đã xong** |
-| 1. Đăng nhập và phân quyền | `users`, middleware kiểm tra token, vai trò, phạm vi chi nhánh | Đăng nhập, kiểm tra token, quản lý tài khoản, phân quyền theo vai trò: **đã xong** (không token trả 401, sai vai trò trả 403). Còn lại: QL chi nhánh Q7 xin dữ liệu Q1 trả 403 |
+| 1. Đăng nhập và phân quyền | `users`, middleware kiểm tra token, vai trò, phạm vi chi nhánh | **Đã xong.** Đăng nhập, kiểm tra token, quản lý tài khoản, vai trò và quyền do người dùng quản lý (không token trả 401, thiếu quyền trả 403), phạm vi chi nhánh cho `/employees` (QL chi nhánh Q7 xin nhân viên Q1 trả 403). Phạm vi cho các endpoint dữ liệu nhân viên khác áp ở giai đoạn của chúng |
 | 2. Organization | Chi nhánh, phòng ban, chức danh, nhân viên đầy đủ, đổi chi nhánh | **Đã xong.** Đổi `branch_id` của nhân viên ghi một dòng `audit_logs`; nhân viên đã nghỉ trả `EMPLOYEE_TERMINATED` |
 | 3. Giờ làm việc và ngày lễ | Giờ làm việc trên `branches`, `holidays` | **Đã xong.** Đổi giờ làm của một chi nhánh bằng `PATCH /branches/:id`; giờ ra trước giờ vào trả 400 |
 | 4. Máy và lượt chấm | `devices`, ánh xạ mã, import file, lượt chấm chưa ánh xạ | Máy và ánh xạ mã: **đã xong**. Còn lại: import file. Import cùng một file hai lần: lần hai toàn `duplicate_rows` |
@@ -24,7 +24,7 @@ Cách thêm một tài nguyên vào code hiện tại:
 1. Viết câu SQL trong `hr_crm_be/src/db/queries/<tên>.sql`, chỉ chọn `uuid`, không chọn `id` ra ngoài: `List…` (có lọc theo `uuid` để đọc một bản ghi, `LIMIT`/`OFFSET`, và `search_match` nếu có `?q=`), `Count…`, `Create…`, `Update…`, và `Delete…` (một câu `UPDATE … SET deleted_at = now()`, không bao giờ `DELETE`); mọi câu khác phải lọc `deleted_at IS NULL`. Thêm tên bảng vào câu `RecordAudit` trong `audit_logs.sql`.
 2. Chạy `docker compose run --rm sqlc generate`.
 3. Thêm một file cùng tên ở mỗi tầng: `pkg/entities`, `repository`, `service`, `handler`, `routes`, `module`. Chép từ một tài nguyên có sẵn, ví dụ `department` (có `status`) hoặc `position` (không có `status`). Dùng lại phần chung: `Params<PageQuery>`, `validation::page`, `res::paged` cho phân trang; `Id`, `Body` để đọc request; `repository::lock` trước khi sửa; `service::audit::record` sau khi ghi.
-4. Thêm một dòng vào `src/app.rs`, trong nhóm vai trò được phép.
+4. Thêm một dòng vào `src/app.rs` kèm tên tài nguyên, và hai quyền `<tên>.read`, `<tên>.write` vào danh mục ở `pkg/entities/permission.rs` (kèm nhãn tiếng Việt trong `hr_crm_fe/src/lib/labels.ts`). Dữ liệu thuộc về nhân viên thì áp phạm vi của `AuthUser.scope` trong service, như `service/employee.rs`.
 5. Thêm test cho quy tắc mới trong `src/tests` và ghi endpoint vào file nghiệp vụ tương ứng trong `docs/api/`, kèm một dòng trong bảng endpoint của [api-contract.md](api-contract.md).
 
 ## Quyết định cần bạn chốt

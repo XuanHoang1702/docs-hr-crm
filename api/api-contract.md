@@ -29,20 +29,21 @@ Tài liệu được suy ra từ hai nguồn:
 
 | Hạng mục | Trạng thái |
 |---|---|
-| Schema 16 bảng trong database `hr_crm` | Đã có. Chạy sạch trên PostgreSQL 18.7; chưa thử trên PostgreSQL 15 |
+| Schema 17 bảng trong database `hr_crm` | Đã có. Chạy sạch trên PostgreSQL 18.7; chưa thử trên PostgreSQL 15 |
 | Dữ liệu mẫu (`hr_crm_be/src/db/seeds/dev_sample.sql`) | Đã có: 2 chi nhánh, 3 chức danh, giờ làm việc thứ Hai đến thứ Bảy của mỗi chi nhánh, 3 nhân viên |
 | `GET /health` | Đã có |
-| CRUD cho 10 bảng người dùng quản lý: `branches`, `departments`, `positions`, `employees`, `users`, `devices`, `device_user_mappings`, `holidays`, `approval_flows`, `attendance_periods` | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có), [Organization](organization.md) đến [Request](requests.md)). Mỗi thao tác ghi tạo một dòng `audit_logs` |
+| CRUD cho 11 bảng người dùng quản lý: `branches`, `departments`, `positions`, `employees`, `users`, `roles`, `devices`, `device_user_mappings`, `holidays`, `approval_flows`, `attendance_periods` | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có), [Organization](organization.md) đến [Request](requests.md)). Mỗi thao tác ghi tạo một dòng `audit_logs` |
 | Phân trang và tìm kiếm gần đúng dùng chung cho mọi danh sách | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có)) |
 | Đăng nhập: `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` | Đã có (xem [Đăng nhập](auth.md)). Phiên đăng nhập lưu trong Redis |
-| Phân quyền theo vai trò | Đã có bản tối thiểu (xem [Xác thực và phân quyền](auth.md#xác-thực-và-phân-quyền)): quản lý dữ liệu cần `hr` hoặc `admin`, quản lý tài khoản cần `admin` |
-| Phân quyền theo chi nhánh; đơn và duyệt đơn; import lượt chấm; tính công; chốt kỳ; bảng công; xem nhật ký | Đề xuất |
+| Vai trò và quyền | Đã có (xem [Xác thực và phân quyền](auth.md#xác-thực-và-phân-quyền)): vai trò do người dùng quản lý ở `/roles`, mỗi endpoint kiểm tra quyền `<tài nguyên>.read` / `.write` của vai trò |
+| Phạm vi dữ liệu theo chi nhánh | Đã có cho `/employees`; các endpoint dữ liệu nhân viên còn lại áp khi được làm |
+| Đơn và duyệt đơn; import lượt chấm; tính công; chốt kỳ; bảng công; xem nhật ký | Đề xuất |
 
 Xem database: host `127.0.0.1`, port `5433`, database `hr_crm`, user `hr_crm`, mật khẩu trong `hr_crm_be/.env`.
 
 ## Tất cả endpoint
 
-Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Vai trò: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. "CRUD" là đủ năm thao tác: danh sách, xem một, tạo, sửa (`PATCH`), xoá (xem [conventions.md](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có)).
+Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Cột "Ai" ghi vai trò có sẵn (NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`) theo quyền mặc định; quyền thực của từng vai trò sửa được ở `/roles`. "CRUD" là đủ năm thao tác: danh sách, xem một, tạo, sửa (`PATCH`), xoá (xem [conventions.md](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có)).
 
 ### Đăng nhập và nhật ký — [auth.md](auth.md)
 
@@ -51,7 +52,9 @@ Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Vai trò: NV
 | POST | `/auth/login` | công khai | Đăng nhập, nhận cặp token | Đã có |
 | POST | `/auth/refresh` | công khai | Đổi refresh token lấy cặp token mới | Đã có |
 | POST | `/auth/logout` | đã đăng nhập | Kết thúc phiên của thiết bị đang gọi | Đã có |
-| GET | `/auth/me` | đã đăng nhập | Tài khoản đang dùng | Đã có |
+| GET | `/auth/me` | đã đăng nhập | Tài khoản đang dùng, kèm phạm vi và danh sách quyền | Đã có |
+| CRUD | `/roles` | AD (HR chỉ xem) | Vai trò, quyền và phạm vi dữ liệu của vai trò; xoá mềm | Đã có |
+| GET | `/permissions` | AD, HR | Danh mục quyền, chỉ đọc | Đã có |
 | POST | `/auth/change-password` | đã đăng nhập | Tự đổi mật khẩu | Đề xuất |
 | GET | `/audit-logs` | HR, AD | Xem nhật ký thao tác | Đề xuất |
 
@@ -62,7 +65,7 @@ Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Vai trò: NV
 | CRUD | `/branches` | HR, AD | Chi nhánh và giờ làm việc; xoá mềm | Đã có |
 | CRUD | `/departments` | HR, AD | Phòng ban; xoá mềm | Đã có |
 | CRUD | `/positions` | HR, AD | Chức danh; xoá mềm | Đã có |
-| CRUD trừ xoá | `/employees` | HR, AD | Nhân viên; đổi `branch_id` là điều chuyển | Đã có |
+| CRUD trừ xoá | `/employees` | HR, AD; QL chỉ xem chi nhánh mình | Nhân viên; đổi `branch_id` là điều chuyển | Đã có |
 | POST | `/employees/:id/terminate` | HR, AD | Cho nghỉ việc (thay cho xoá) | Đã có |
 | CRUD | `/devices` | HR, AD | Máy chấm công; xoá mềm | Đã có |
 | CRUD | `/device-user-mappings` | HR, AD | Mã trên máy ứng với nhân viên nào, từ ngày nào | Đã có |

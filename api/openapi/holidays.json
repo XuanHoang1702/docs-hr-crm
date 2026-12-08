@@ -34,7 +34,7 @@
         "x-apidog-folder": "Attendance/Ngày lễ",
         "summary": "Danh sách ngày lễ",
         "operationId": "listHoliday",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `holiday.read` để xem, `holiday.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "year",
@@ -172,7 +172,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -212,7 +212,7 @@
         "x-apidog-folder": "Attendance/Ngày lễ",
         "summary": "Tạo ngày lễ",
         "operationId": "createHoliday",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `holiday.read` để xem, `holiday.write` để tạo, sửa, xoá.",
         "requestBody": {
           "required": true,
           "content": {
@@ -307,7 +307,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -365,7 +365,7 @@
         "x-apidog-folder": "Attendance/Ngày lễ",
         "summary": "Xem một ngày lễ",
         "operationId": "getHoliday",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `holiday.read` để xem, `holiday.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -444,7 +444,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -500,7 +500,7 @@
         "x-apidog-folder": "Attendance/Ngày lễ",
         "summary": "Sửa ngày lễ",
         "operationId": "updateHoliday",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `holiday.read` để xem, `holiday.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -605,7 +605,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -677,7 +677,7 @@
         "x-apidog-folder": "Attendance/Ngày lễ",
         "summary": "Xoá ngày lễ",
         "operationId": "deleteHoliday",
-        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Sau đó tạo lại được cùng ngày.",
+        "description": "Quyền: `holiday.read` để xem, `holiday.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Sau đó tạo lại được cùng ngày.",
         "parameters": [
           {
             "name": "id",
@@ -756,7 +756,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {

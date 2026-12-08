@@ -34,7 +34,7 @@
         "x-apidog-folder": "Organization/Máy chấm công",
         "summary": "Danh sách máy chấm công",
         "operationId": "listDevice",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `device.read` để xem, `device.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "branch_id",
@@ -180,7 +180,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -220,7 +220,7 @@
         "x-apidog-folder": "Organization/Máy chấm công",
         "summary": "Tạo máy chấm công",
         "operationId": "createDevice",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `device.read` để xem, `device.write` để tạo, sửa, xoá.",
         "requestBody": {
           "required": true,
           "content": {
@@ -342,7 +342,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -400,7 +400,7 @@
         "x-apidog-folder": "Organization/Máy chấm công",
         "summary": "Xem một máy chấm công",
         "operationId": "getDevice",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `device.read` để xem, `device.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -479,7 +479,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -535,7 +535,7 @@
         "x-apidog-folder": "Organization/Máy chấm công",
         "summary": "Sửa máy chấm công",
         "operationId": "updateDevice",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `device.read` để xem, `device.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -673,7 +673,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -745,7 +745,7 @@
         "x-apidog-folder": "Organization/Máy chấm công",
         "summary": "Xoá máy chấm công",
         "operationId": "deleteDevice",
-        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu máy còn ánh xạ mã.",
+        "description": "Quyền: `device.read` để xem, `device.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu máy còn ánh xạ mã.",
         "parameters": [
           {
             "name": "id",
@@ -824,7 +824,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {

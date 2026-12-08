@@ -16,6 +16,14 @@ Các bất biến lấy từ tài liệu DDD. Cột "Ai giữ" cho biết databa
 | Các bước duyệt của một loại đơn luôn liền nhau từ 1 | Service, đã thử |
 | Chỉ kỳ công đang `open` mới sửa hoặc xoá được | Service, đã thử |
 | Không ai tự đổi vai trò hay tự khoá tài khoản của chính mình | Service, đã thử |
+| Không tự nâng quyền: chỉ cấp cho vai trò những quyền mình đang có; chỉ tạo, sửa, xoá tài khoản có vai trò không nhiều quyền hơn mình | Service, đã thử |
+| Luôn còn ít nhất một tài khoản admin (vai trò hệ thống) đang hoạt động | Service, đã thử |
+| Vai trò hệ thống giữ nguyên mã, phạm vi và mọi quyền; chỉ có một vai trò hệ thống | Service và database (unique index), đã thử |
+| Tập quyền của vai trò: mã có trong danh mục, không lặp, quyền nào cũng kèm quyền xem của cùng tài nguyên | Service, đã thử |
+| Vai trò phạm vi `branch` cần tài khoản có chi nhánh, phạm vi `own` cần tài khoản gắn nhân viên; đổi phạm vi của vai trò không được làm tài khoản đang dùng thiếu thứ đó | Service, đã thử |
+| Không xoá vai trò còn tài khoản hoặc bước duyệt đang dùng | Câu SQL, đã thử |
+| Người duyệt của một bước duyệt là vai trò có `request.approve` và phạm vi khác `own`; vai trò đang là người duyệt không được mất hai điều đó | Service, đã thử |
+| Dữ liệu nhân viên ngoài phạm vi của tài khoản không xem, không sửa được | Service, đã thử cho `/employees` |
 | Mỗi thao tác ghi để lại một dòng nhật ký, cùng transaction | Service, đã thử |
 | Chỉ xoá mềm: xoá là ghi `deleted_at`, không dòng nào rời database; dòng đã xoá không hiện qua API và không chặn việc tạo lại cùng mã | Câu SQL và database (ràng buộc chống trùng chỉ tính dòng chưa xoá), đã thử |
 | Lượt chấm thô chỉ thêm, không sửa, không xoá, không `TRUNCATE` | Database (trigger), đã thử |

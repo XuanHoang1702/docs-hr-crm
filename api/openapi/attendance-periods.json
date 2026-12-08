@@ -34,7 +34,7 @@
         "x-apidog-folder": "Attendance/Kỳ công",
         "summary": "Danh sách kỳ công",
         "operationId": "listAttendancePeriod",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `period.read` để xem, `period.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "status",
@@ -166,7 +166,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -206,7 +206,7 @@
         "x-apidog-folder": "Attendance/Kỳ công",
         "summary": "Tạo kỳ công",
         "operationId": "createAttendancePeriod",
-        "description": "Vai trò: hr, admin. Kỳ mới ở trạng thái `open`. Hai kỳ chồng ngày trả 409.",
+        "description": "Quyền: `period.read` để xem, `period.write` để tạo, sửa, xoá. Kỳ mới ở trạng thái `open`. Hai kỳ chồng ngày trả 409.",
         "requestBody": {
           "required": true,
           "content": {
@@ -308,7 +308,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -366,7 +366,7 @@
         "x-apidog-folder": "Attendance/Kỳ công",
         "summary": "Xem một kỳ công",
         "operationId": "getAttendancePeriod",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `period.read` để xem, `period.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -445,7 +445,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -501,7 +501,7 @@
         "x-apidog-folder": "Attendance/Kỳ công",
         "summary": "Sửa kỳ công",
         "operationId": "updateAttendancePeriod",
-        "description": "Vai trò: hr, admin. Chỉ sửa được kỳ đang `open` (kỳ khác trả 409).",
+        "description": "Quyền: `period.read` để xem, `period.write` để tạo, sửa, xoá. Chỉ sửa được kỳ đang `open` (kỳ khác trả 409).",
         "parameters": [
           {
             "name": "id",
@@ -612,7 +612,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -684,7 +684,7 @@
         "x-apidog-folder": "Attendance/Kỳ công",
         "summary": "Xoá kỳ công",
         "operationId": "deleteAttendancePeriod",
-        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Chỉ xoá được kỳ đang `open` (kỳ khác trả 409); trả 409 nếu kỳ đã có ngày công hoặc bảng công.",
+        "description": "Quyền: `period.read` để xem, `period.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Chỉ xoá được kỳ đang `open` (kỳ khác trả 409); trả 409 nếu kỳ đã có ngày công hoặc bảng công.",
         "parameters": [
           {
             "name": "id",
@@ -763,7 +763,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {

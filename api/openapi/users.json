@@ -34,20 +34,15 @@
         "x-apidog-folder": "Organization/Tài khoản",
         "summary": "Danh sách tài khoản",
         "operationId": "listUser",
-        "description": "Vai trò: admin.",
+        "description": "Quyền: `user.read` để xem, `user.write` để tạo, sửa, xoá.",
         "parameters": [
           {
-            "name": "role",
+            "name": "role_id",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string",
-              "enum": [
-                "employee",
-                "branch_manager",
-                "hr",
-                "admin"
-              ]
+              "format": "uuid"
             },
             "description": "Lọc theo vai trò."
           },
@@ -180,7 +175,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -220,7 +215,7 @@
         "x-apidog-folder": "Organization/Tài khoản",
         "summary": "Tạo tài khoản",
         "operationId": "createUser",
-        "description": "Vai trò: admin.",
+        "description": "Quyền: `user.read` để xem, `user.write` để tạo, sửa, xoá.",
         "requestBody": {
           "required": true,
           "content": {
@@ -246,24 +241,20 @@
                     "maxLength": 72,
                     "format": "password"
                   },
-                  "role": {
+                  "role_id": {
                     "type": "string",
-                    "enum": [
-                      "employee",
-                      "branch_manager",
-                      "hr",
-                      "admin"
-                    ]
+                    "description": "Vai trò, phải tồn tại. Chỉ gán được vai trò có tập quyền nằm trong tập quyền của người gọi.",
+                    "format": "uuid"
                   },
                   "branch_id": {
                     "type": "string",
-                    "description": "Chi nhánh được xem; null là mọi chi nhánh. Bắt buộc với `branch_manager`.",
+                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`.",
                     "format": "uuid",
                     "nullable": true
                   },
                   "employee_id": {
                     "type": "string",
-                    "description": "Nhân viên gắn với tài khoản.",
+                    "description": "Nhân viên gắn với tài khoản. Bắt buộc khi vai trò có phạm vi `own`.",
                     "format": "uuid",
                     "nullable": true
                   }
@@ -272,7 +263,7 @@
                   "email",
                   "name",
                   "password",
-                  "role"
+                  "role_id"
                 ],
                 "additionalProperties": false
               }
@@ -345,7 +336,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -403,7 +394,7 @@
         "x-apidog-folder": "Organization/Tài khoản",
         "summary": "Xem một tài khoản",
         "operationId": "getUser",
-        "description": "Vai trò: admin.",
+        "description": "Quyền: `user.read` để xem, `user.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -482,7 +473,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -538,7 +529,7 @@
         "x-apidog-folder": "Organization/Tài khoản",
         "summary": "Sửa tài khoản",
         "operationId": "updateUser",
-        "description": "Vai trò: admin. Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. Không ai tự đổi vai trò hay tự khoá chính mình (409).",
+        "description": "Quyền: `user.read` để xem, `user.write` để tạo, sửa, xoá. Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. Không ai tự đổi vai trò hay tự khoá chính mình (409). Không sửa được tài khoản có vai trò nhiều quyền hơn người gọi (403). Luôn còn ít nhất một tài khoản admin đang hoạt động (409).",
         "parameters": [
           {
             "name": "id",
@@ -578,24 +569,20 @@
                     "maxLength": 72,
                     "format": "password"
                   },
-                  "role": {
+                  "role_id": {
                     "type": "string",
-                    "enum": [
-                      "employee",
-                      "branch_manager",
-                      "hr",
-                      "admin"
-                    ]
+                    "description": "Vai trò, phải tồn tại. Chỉ gán được vai trò có tập quyền nằm trong tập quyền của người gọi.",
+                    "format": "uuid"
                   },
                   "branch_id": {
                     "type": "string",
-                    "description": "Chi nhánh được xem; null là mọi chi nhánh. Bắt buộc với `branch_manager`.",
+                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`.",
                     "format": "uuid",
                     "nullable": true
                   },
                   "employee_id": {
                     "type": "string",
-                    "description": "Nhân viên gắn với tài khoản.",
+                    "description": "Nhân viên gắn với tài khoản. Bắt buộc khi vai trò có phạm vi `own`.",
                     "format": "uuid",
                     "nullable": true
                   },
@@ -678,7 +665,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -750,7 +737,7 @@
         "x-apidog-folder": "Organization/Tài khoản",
         "summary": "Xoá tài khoản",
         "operationId": "deleteUser",
-        "description": "Vai trò: admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự xoá chính mình (409).",
+        "description": "Quyền: `user.read` để xem, `user.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự xoá chính mình (409). Không xoá được tài khoản có vai trò nhiều quyền hơn người gọi (403), hay tài khoản admin đang hoạt động cuối cùng (409).",
         "parameters": [
           {
             "name": "id",
@@ -829,7 +816,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1003,13 +990,8 @@
             "type": "string"
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "employee",
-              "branch_manager",
-              "hr",
-              "admin"
-            ]
+            "$ref": "#/components/schemas/Reference",
+            "description": "Vai trò của tài khoản."
           },
           "status": {
             "type": "string",

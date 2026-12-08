@@ -34,7 +34,7 @@
         "x-apidog-folder": "Organization/Nhân viên",
         "summary": "Danh sách nhân viên",
         "operationId": "listEmployee",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `employee.read` để xem, `employee.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "branch_id",
@@ -206,7 +206,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -246,7 +246,7 @@
         "x-apidog-folder": "Organization/Nhân viên",
         "summary": "Tạo nhân viên",
         "operationId": "createEmployee",
-        "description": "Vai trò: hr, admin. Không gửi `code`: server tự sinh mã theo dạng `<mã phòng ban>-<6 số và chữ ngẫu nhiên>`, ví dụ `LE_TAN-3FA9C2`.",
+        "description": "Quyền: `employee.read` để xem, `employee.write` để tạo, sửa, xoá. Tài khoản phạm vi `branch` chỉ tạo được trong chi nhánh của mình (403). Không gửi `code`: server tự sinh mã theo dạng `<mã phòng ban>-<6 số và chữ ngẫu nhiên>`, ví dụ `LE_TAN-3FA9C2`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -369,7 +369,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -427,7 +427,7 @@
         "x-apidog-folder": "Organization/Nhân viên",
         "summary": "Xem một nhân viên",
         "operationId": "getEmployee",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `employee.read` để xem, `employee.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -506,7 +506,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -562,7 +562,7 @@
         "x-apidog-folder": "Organization/Nhân viên",
         "summary": "Sửa nhân viên",
         "operationId": "updateEmployee",
-        "description": "Vai trò: hr, admin. Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`).",
+        "description": "Quyền: `employee.read` để xem, `employee.write` để tạo, sửa, xoá. Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`).",
         "parameters": [
           {
             "name": "id",
@@ -708,7 +708,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -782,7 +782,7 @@
         "x-apidog-folder": "Organization/Nhân viên",
         "summary": "Cho nhân viên nghỉ việc",
         "operationId": "terminateEmployee",
-        "description": "Vai trò: hr, admin. Thay cho xoá: `status` thành `terminated`, hồ sơ còn nguyên. Ngày nghỉ không ở tương lai và không trước `hired_on`. Đã nghỉ rồi trả 409 `EMPLOYEE_TERMINATED`.",
+        "description": "Quyền: `employee.write`. Thay cho xoá: `status` thành `terminated`, hồ sơ còn nguyên. Ngày nghỉ không ở tương lai và không trước `hired_on`. Đã nghỉ rồi trả 409 `EMPLOYEE_TERMINATED`.",
         "parameters": [
           {
             "name": "id",
@@ -883,7 +883,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {

@@ -2,11 +2,11 @@
 
 [← Tổng quan API](api-contract.md)
 
-Cột "Ai" dùng: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. Phạm vi dữ liệu của từng vai trò ở [auth.md](auth.md#xác-thực-và-phân-quyền).
+Cột "Ai" ghi bốn vai trò có sẵn: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. Đó là mặc định: endpoint đã có kiểm tra theo **quyền** của vai trò (`<tài nguyên>.read` để xem, `.write` để ghi), và admin đổi được quyền của từng vai trò, tạo vai trò mới. Chi tiết ở [auth.md](auth.md#xác-thực-và-phân-quyền).
 
 Bảng: `branches`, `departments`, `positions`, `employees`, `devices`, `device_user_mappings`, `users`.
 
-Tất cả các dòng trong bảng này **đã có**. Mỗi tài nguyên có đủ năm thao tác ở [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có); bảng chỉ ghi phần riêng. Hiện mọi thao tác, kể cả xem, cần vai trò ở cột "Ai"; quyền xem cho NV và QL là đề xuất ở [Xác thực và phân quyền](auth.md#xác-thực-và-phân-quyền).
+Tất cả các dòng trong bảng này **đã có**. Mỗi tài nguyên có đủ năm thao tác ở [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có); bảng chỉ ghi phần riêng. Xem cần quyền `.read`, ghi cần quyền `.write` của tài nguyên; `/employees` còn bị thu hẹp theo phạm vi dữ liệu của tài khoản (xem [Xác thực và phân quyền](auth.md#xác-thực-và-phân-quyền)).
 
 | Đường dẫn | Ai | Trường khi tạo (in đậm là bắt buộc) | Lọc danh sách | Ghi chú |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@ Tất cả các dòng trong bảng này **đã có**. Mỗi tài nguyên có đ�
 | `POST /employees/:id/terminate` | HR, AD | **`terminated_on`** | | Cho nghỉ việc (thay cho xoá): `status` thành `terminated`. Ngày nghỉ không được ở tương lai, không trước `hired_on`. Đã nghỉ rồi trả `EMPLOYEE_TERMINATED`. Nhân viên đã nghỉ không đổi được chi nhánh; muốn nhận lại thì `PATCH` `status: "active"` (kèm `branch_id` mới nếu cần), `terminated_on` tự xoá |
 | `/devices` | HR, AD | **`branch_id`**, **`serial`**, `vendor`, `model`, `name`, **`integration`** (`push`, `pull`, `vendor_db`, `file_import`) | `branch_id`, `integration`, `status`, `q` | Máy chấm công. Chi nhánh phải đang hoạt động. Tắt máy bằng `PATCH status: inactive`. `DELETE` là xoá mềm (ghi `deleted_at`), trả 409 nếu máy còn ánh xạ mã |
 | `/device-user-mappings` | HR, AD | **`device_id`**, **`device_user_id`**, **`employee_id`**, **`effective_from`**, `effective_to` | `device_id`, `employee_id`, `active_on` (còn hiệu lực vào ngày đó), `q` | Mã trên máy ứng với nhân viên nào, từ ngày nào đến ngày nào (`effective_to: null` là còn hiệu lực). Cùng một mã trên cùng một máy mà khoảng ngày chồng nhau trả 409. `DELETE` là xoá mềm (ghi `deleted_at`) |
-| `/users` | AD | **`email`**, **`name`**, **`password`** (8 ký tự trở lên, tối đa 72 byte), **`role`**, `branch_id`, `employee_id` | `role`, `branch_id`, `status`, `q` | Tài khoản đăng nhập. Không response nào chứa mật khẩu. `branch_manager` bắt buộc có `branch_id`. `PATCH` đổi được mọi trường, `status` (`active`, `locked`) và đặt lại `password`. Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. `DELETE` là xoá mềm (ghi `deleted_at`): tài khoản bị đăng xuất ngay, không đăng nhập lại được, và email đó tạo lại được. Không ai tự đổi vai trò, tự khoá hay tự xoá chính mình (409), nên luôn còn một admin đăng nhập được |
+| `/users` | AD | **`email`**, **`name`**, **`password`** (8 ký tự trở lên, tối đa 72 byte), **`role_id`**, `branch_id`, `employee_id` | `role_id`, `branch_id`, `status`, `q` | Tài khoản đăng nhập. Không response nào chứa mật khẩu. `role_id` là uuid của một vai trò ở `/roles` (không tồn tại trả 400); response trả `role: { id, code, name }`. Vai trò phạm vi `branch` bắt buộc có `branch_id`, phạm vi `own` bắt buộc có `employee_id`. Người gọi chỉ đụng được tài khoản có vai trò không nhiều quyền hơn mình (403), và luôn phải còn một admin đang hoạt động (409). `PATCH` đổi được mọi trường, `status` (`active`, `locked`) và đặt lại `password`. Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. `DELETE` là xoá mềm (ghi `deleted_at`): tài khoản bị đăng xuất ngay, không đăng nhập lại được, và email đó tạo lại được. Không ai tự đổi vai trò, tự khoá hay tự xoá chính mình (409), nên luôn còn một admin đăng nhập được |
 
 Danh sách chi nhánh (`GET /branches`) trả bản rút gọn của mỗi chi nhánh, đủ cho bảng và ô chọn:
 

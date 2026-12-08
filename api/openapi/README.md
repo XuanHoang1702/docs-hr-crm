@@ -9,6 +9,7 @@
 | `employees.json` | Nhân viên, cho nghỉ việc |
 | `devices.json`, `device-user-mappings.json` | Máy chấm công, gán mã trên máy |
 | `users.json` | Tài khoản |
+| `roles.json` | Vai trò và danh mục quyền |
 | `holidays.json`, `attendance-periods.json` | Ngày lễ, kỳ công |
 | `approval-flows.json` | Luồng duyệt đơn |
 | `hr-crm.all.json` | Tất cả các file trên gộp lại |

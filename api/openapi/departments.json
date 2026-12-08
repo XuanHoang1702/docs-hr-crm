@@ -34,7 +34,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Danh sách phòng ban",
         "operationId": "listDepartment",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "status",
@@ -155,7 +155,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -195,7 +195,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Tạo phòng ban",
         "operationId": "createDepartment",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá.",
         "requestBody": {
           "required": true,
           "content": {
@@ -290,7 +290,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -348,7 +348,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Xem một phòng ban",
         "operationId": "getDepartment",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -427,7 +427,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -483,7 +483,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Sửa phòng ban",
         "operationId": "updateDepartment",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -595,7 +595,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -667,7 +667,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Xoá phòng ban",
         "operationId": "deleteDepartment",
-        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm.",
+        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm.",
         "parameters": [
           {
             "name": "id",
@@ -746,7 +746,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {

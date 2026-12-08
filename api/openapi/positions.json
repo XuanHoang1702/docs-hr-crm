@@ -34,7 +34,7 @@
         "x-apidog-folder": "Organization/Chức danh",
         "summary": "Danh sách chức danh",
         "operationId": "listPosition",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "q",
@@ -142,7 +142,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -182,7 +182,7 @@
         "x-apidog-folder": "Organization/Chức danh",
         "summary": "Tạo chức danh",
         "operationId": "createPosition",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá.",
         "requestBody": {
           "required": true,
           "content": {
@@ -277,7 +277,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -335,7 +335,7 @@
         "x-apidog-folder": "Organization/Chức danh",
         "summary": "Xem một chức danh",
         "operationId": "getPosition",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -414,7 +414,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -470,7 +470,7 @@
         "x-apidog-folder": "Organization/Chức danh",
         "summary": "Sửa chức danh",
         "operationId": "updatePosition",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -575,7 +575,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -647,7 +647,7 @@
         "x-apidog-folder": "Organization/Chức danh",
         "summary": "Xoá chức danh",
         "operationId": "deletePosition",
-        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên giữ chức danh này.",
+        "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên giữ chức danh này.",
         "parameters": [
           {
             "name": "id",
@@ -726,7 +726,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {

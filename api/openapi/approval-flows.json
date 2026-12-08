@@ -34,7 +34,7 @@
         "x-apidog-folder": "Request/Luồng duyệt đơn",
         "summary": "Danh sách bước duyệt",
         "operationId": "listApprovalFlow",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `approval_flow.read` để xem, `approval_flow.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "request_type",
@@ -51,16 +51,12 @@
             "description": "Lọc theo loại đơn."
           },
           {
-            "name": "approver_role",
+            "name": "approver_role_id",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string",
-              "enum": [
-                "branch_manager",
-                "hr",
-                "admin"
-              ]
+              "format": "uuid"
             },
             "description": "Lọc theo vai trò duyệt."
           },
@@ -161,7 +157,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -201,7 +197,7 @@
         "x-apidog-folder": "Request/Luồng duyệt đơn",
         "summary": "Tạo bước duyệt",
         "operationId": "createApprovalFlow",
-        "description": "Vai trò: hr, admin. Bước mới luôn nối vào cuối.",
+        "description": "Quyền: `approval_flow.read` để xem, `approval_flow.write` để tạo, sửa, xoá. Bước mới luôn nối vào cuối.",
         "requestBody": {
           "required": true,
           "content": {
@@ -217,18 +213,15 @@
                       "overtime"
                     ]
                   },
-                  "approver_role": {
+                  "approver_role_id": {
                     "type": "string",
-                    "enum": [
-                      "branch_manager",
-                      "hr",
-                      "admin"
-                    ]
+                    "description": "Vai trò duyệt: phải tồn tại, có quyền `request.approve` và phạm vi khác `own`.",
+                    "format": "uuid"
                   }
                 },
                 "required": [
                   "request_type",
-                  "approver_role"
+                  "approver_role_id"
                 ],
                 "additionalProperties": false
               }
@@ -301,7 +294,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -359,7 +352,7 @@
         "x-apidog-folder": "Request/Luồng duyệt đơn",
         "summary": "Xem một bước duyệt",
         "operationId": "getApprovalFlow",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `approval_flow.read` để xem, `approval_flow.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -438,7 +431,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -494,7 +487,7 @@
         "x-apidog-folder": "Request/Luồng duyệt đơn",
         "summary": "Sửa bước duyệt",
         "operationId": "updateApprovalFlow",
-        "description": "Vai trò: hr, admin. Chỉ đổi được vai trò duyệt.",
+        "description": "Quyền: `approval_flow.read` để xem, `approval_flow.write` để tạo, sửa, xoá. Chỉ đổi được vai trò duyệt.",
         "parameters": [
           {
             "name": "id",
@@ -514,17 +507,14 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "approver_role": {
+                  "approver_role_id": {
                     "type": "string",
-                    "enum": [
-                      "branch_manager",
-                      "hr",
-                      "admin"
-                    ]
+                    "description": "Vai trò duyệt: phải tồn tại, có quyền `request.approve` và phạm vi khác `own`.",
+                    "format": "uuid"
                   }
                 },
                 "required": [
-                  "approver_role"
+                  "approver_role_id"
                 ],
                 "additionalProperties": false
               }
@@ -597,7 +587,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -669,7 +659,7 @@
         "x-apidog-folder": "Request/Luồng duyệt đơn",
         "summary": "Xoá bước duyệt",
         "operationId": "deleteApprovalFlow",
-        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Chỉ xoá được bước cuối của loại đơn (bước khác trả 409), nên các bước luôn liền nhau.",
+        "description": "Quyền: `approval_flow.read` để xem, `approval_flow.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Chỉ xoá được bước cuối của loại đơn (bước khác trả 409), nên các bước luôn liền nhau.",
         "parameters": [
           {
             "name": "id",
@@ -748,7 +738,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -928,12 +918,8 @@
             "example": 1
           },
           "approver_role": {
-            "type": "string",
-            "enum": [
-              "branch_manager",
-              "hr",
-              "admin"
-            ]
+            "$ref": "#/components/schemas/Reference",
+            "description": "Vai trò duyệt ở bước này."
           }
         },
         "required": [

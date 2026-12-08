@@ -66,7 +66,7 @@ Dùng thống nhất trong tài liệu, code, và khi trao đổi với HR.
 | `Department` | Mã không rỗng, duy nhất toàn công ty. Không thuộc chi nhánh nào. Không đóng phòng ban còn nhân viên đang làm |
 | `Employee` | Luôn thuộc đúng một phòng ban và đúng **một** chi nhánh; phòng ban không đổi theo chi nhánh. Thỉnh thoảng làm một ngày ở chi nhánh khác thì chi nhánh của nhân viên không đổi: lượt chấm bên đó vẫn được nhận và bảng công vẫn tính về chi nhánh của nhân viên. Không xoá nhân viên, chỉ cho nghỉ việc: ngày nghỉ không ở tương lai và không trước ngày vào làm. Nhân viên đã nghỉ việc không được điều chuyển; nhận lại thì ngày nghỉ được xoá. Không đưa nhân viên vào chi nhánh hay phòng ban đã đóng |
 | `Device` (gồm các `UserMapping`) | Một mã trên máy tại một thời điểm chỉ ứng với **một** nhân viên. Máy chỉ gắn với chi nhánh đang hoạt động |
-| `User` (tài khoản đăng nhập) | Một vai trò mỗi tài khoản. Quản lý chi nhánh bắt buộc gắn với một chi nhánh. Không ai tự đổi vai trò hay tự khoá chính mình. Không xoá tài khoản, chỉ khoá; khoá hoặc đổi mật khẩu thì mọi phiên đăng nhập của tài khoản kết thúc ngay |
+| `User` (tài khoản đăng nhập) | Một vai trò mỗi tài khoản; vai trò là dữ liệu do admin quản lý (xem [role-permission.md](role-permission.md)). Vai trò phạm vi chi nhánh bắt buộc tài khoản gắn với một chi nhánh, phạm vi chính mình bắt buộc gắn với một nhân viên. Không ai tự đổi vai trò hay tự khoá chính mình, không ai đụng tới tài khoản có vai trò nhiều quyền hơn mình, và luôn còn một admin đang hoạt động. Không xoá tài khoản, chỉ khoá; khoá hoặc đổi mật khẩu thì mọi phiên đăng nhập của tài khoản kết thúc ngay |
 
 **Chung cho mọi aggregate:** hệ thống chỉ xoá mềm. Xoá là ghi thời điểm xoá (`deleted_at`); không dòng nào bị xoá khỏi database, và dòng đã xoá không còn hiện ra cho người dùng. Trạng thái `inactive`, `locked` chỉ là tạm ngừng, không phải xoá.
 
@@ -85,7 +85,7 @@ Dùng thống nhất trong tài liệu, code, và khi trao đổi với HR.
 | Aggregate | Bất biến |
 |---|---|
 | `Request` | Chỉ đơn `pending` mới được duyệt/từ chối. Người duyệt phải đúng vai trò của bước hiện tại. **Không tự duyệt đơn của mình**. Từ chối phải có lý do. Chỉ người tạo được hủy, và chỉ khi chưa duyệt xong |
-| `ApprovalFlow` (các bước duyệt của một loại đơn) | Các bước luôn liền nhau từ 1: thêm thì thêm vào cuối, xoá thì chỉ xoá bước cuối |
+| `ApprovalFlow` (các bước duyệt của một loại đơn) | Các bước luôn liền nhau từ 1: thêm thì thêm vào cuối, xoá thì chỉ xoá bước cuối. Người duyệt của mỗi bước là một vai trò có quyền duyệt đơn và thấy được đơn của người khác |
 
 ---
 
@@ -129,7 +129,7 @@ Request.Approve (kiểm tra vai trò, bước, không tự duyệt)
 ```
 Login: kiểm tra số lần sai → so mật khẩu (bcrypt) → tạo phiên trong Redis (phiên bản 1) → cấp cặp token
 Mỗi request: middleware kiểm tra chữ ký và hạn của access token → phiên bản trong token phải bằng phiên bản của phiên trong Redis
-→ đọc lại tài khoản từ database (bị khoá thì 401, lấy vai trò hiện tại) → kiểm tra vai trò được phép (sai thì 403)
+→ đọc lại tài khoản cùng vai trò từ database (bị khoá thì 401, lấy quyền và phạm vi hiện tại) → kiểm tra quyền của endpoint (thiếu thì 403) → service áp phạm vi dữ liệu
 Refresh: đổi refresh token, tăng phiên bản (token cũ chết ngay); refresh token cũ bị gửi lại → xoá phiên
 Logout: xoá phiên
 Đặt lại mật khẩu hoặc khoá tài khoản: xoá mọi phiên của tài khoản đó
@@ -143,7 +143,7 @@ Sửa / xoá: khoá bản ghi → đọc bản hiện tại → ghép trường 
 → ghi → ghi nhật ký trước/sau (cùng transaction)
 ```
 
-**Phân quyền hiện có:** quản lý dữ liệu cần vai trò `hr` hoặc `admin`; quản lý tài khoản cần `admin`. Phạm vi theo chi nhánh (quản lý chi nhánh chỉ thấy chi nhánh mình) chưa làm.
+**Phân quyền:** mỗi tài khoản có một vai trò do admin tự quản lý; vai trò mang tập quyền (`<tài nguyên>.read` / `.write`…) và phạm vi dữ liệu (chính mình, chi nhánh, mọi chi nhánh). Mỗi endpoint kiểm tra quyền; phạm vi đã áp cho nhân viên, sẽ áp cho lượt chấm, ngày công, bảng công, đơn khi các phần đó được làm. Thiết kế đầy đủ: [role-permission.md](role-permission.md).
 
 **Tìm kiếm:** ô tìm kiếm không phân biệt hoa thường, không cần gõ dấu, gõ một phần hoặc gõ sai vài ký tự vẫn ra; kết quả giống nhất xếp trước. Làm bằng `pg_trgm` và `unaccent` của Postgres, không dùng dịch vụ tìm kiếm riêng.
 

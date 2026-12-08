@@ -34,7 +34,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Danh sách chi nhánh",
         "operationId": "listBranch",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "status",
@@ -155,7 +155,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -195,7 +195,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Tạo chi nhánh",
         "operationId": "createBranch",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá.",
         "requestBody": {
           "required": true,
           "content": {
@@ -349,7 +349,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -407,7 +407,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Xem một chi nhánh",
         "operationId": "getBranch",
-        "description": "Vai trò: hr, admin.",
+        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá.",
         "parameters": [
           {
             "name": "id",
@@ -486,7 +486,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -542,7 +542,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Sửa chi nhánh",
         "operationId": "updateBranch",
-        "description": "Vai trò: hr, admin. Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại).",
+        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại).",
         "parameters": [
           {
             "name": "id",
@@ -710,7 +710,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {
@@ -782,7 +782,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Xoá chi nhánh",
         "operationId": "deleteBranch",
-        "description": "Vai trò: hr, admin. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy hoặc tài khoản chưa xoá.",
+        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy hoặc tài khoản chưa xoá.",
         "parameters": [
           {
             "name": "id",
@@ -861,7 +861,7 @@
             }
           },
           "403": {
-            "description": "Vai trò của tài khoản không được làm việc này.",
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
             "content": {
               "application/json": {
                 "schema": {

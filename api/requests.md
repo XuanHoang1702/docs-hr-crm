@@ -2,7 +2,7 @@
 
 [← Tổng quan API](api-contract.md)
 
-Cột "Ai" dùng: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. Phạm vi dữ liệu của từng vai trò ở [auth.md](auth.md#xác-thực-và-phân-quyền).
+Cột "Ai" ghi bốn vai trò có sẵn: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. Đó là mặc định: endpoint đã có kiểm tra theo **quyền** của vai trò (`<tài nguyên>.read` để xem, `.write` để ghi), và admin đổi được quyền của từng vai trò, tạo vai trò mới. Chi tiết ở [auth.md](auth.md#xác-thực-và-phân-quyền).
 
 Bảng: `approval_flows`, `requests`, `request_approvals`.
 
@@ -10,7 +10,7 @@ Nghỉ phép chưa đưa lên hệ thống: chưa có loại đơn nghỉ phép,
 
 | Method | Đường dẫn | Ai | Ý nghĩa |
 |---|---|---|---|
-| CRUD | `/approval-flows` | HR, AD | **Đã có.** Mỗi dòng là một bước duyệt của một loại đơn: `request_type`, `step`, `approver_role` (`branch_manager`, `hr`, `admin`). Tạo với `request_type` và `approver_role`: bước mới luôn nối vào cuối (`step` do server đánh số 1, 2, 3…). `PATCH` chỉ đổi `approver_role`. `DELETE` là xoá mềm (ghi `deleted_at`) và chỉ xoá được bước cuối của loại đơn (bước khác trả 409), nên các bước luôn liền nhau. Lọc `?request_type=`, `?approver_role=` |
+| CRUD | `/approval-flows` | HR, AD | **Đã có.** Mỗi dòng là một bước duyệt của một loại đơn: `request_type`, `step`, `approver_role: { id, code, name }`. Tạo với `request_type` và `approver_role_id` (uuid của một vai trò có quyền `request.approve` và phạm vi khác `own`; sai trả 400): bước mới luôn nối vào cuối (`step` do server đánh số 1, 2, 3…). `PATCH` chỉ đổi `approver_role_id`. `DELETE` là xoá mềm (ghi `deleted_at`) và chỉ xoá được bước cuối của loại đơn (bước khác trả 409), nên các bước luôn liền nhau. Lọc `?request_type=`, `?approver_role_id=` |
 | POST | `/requests` | mọi vai trò | Tạo đơn cho chính mình |
 | GET | `/requests` | NV xem của mình; QL, HR, AD | Lọc `?status=&request_type=&branch_id=&employee_id=` |
 | GET | `/requests/:id` | người tạo, người có quyền duyệt | Kèm lịch sử duyệt |
