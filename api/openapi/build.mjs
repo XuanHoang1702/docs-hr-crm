@@ -1,0 +1,367 @@
+// Writes the OpenAPI files in this folder. Edit here, then run: node build.mjs
+// One self-contained file per resource (Apidog imports a file on its own, so none of them
+// refers to another), plus hr-crm.all.json with everything.
+// Covers the endpoints the backend has today (docs/api/api-contract.md, "Đã có"); the shapes
+// follow hr_crm_be/pkg/entities.
+import { writeFileSync } from 'node:fs'
+
+const str = (description, extra = {}) => ({ type: 'string', ...(description ? { description } : {}), ...extra })
+const text = (description, example) => str(description, { maxLength: 255, ...(example ? { example } : {}) })
+const uuid = (description) => str(description, { format: 'uuid' })
+const date = (description) => str(description, { format: 'date', example: '2026-12-07' })
+const instant = (description) => str(description, { format: 'date-time', example: '2026-12-07T06:50:31.519896Z' })
+const time = (description, example) => str(`${description} Dạng HH:MM:SS; khi gửi lên HH:MM cũng được nhận.`, { example })
+const int = (description, extra = {}) => ({ type: 'integer', description, ...extra })
+const oneOf = (values, description) => str(description, { enum: values })
+const nullable = (schema) => ({ ...schema, nullable: true })
+const ref = (name) => ({ $ref: `#/components/schemas/${name}` })
+const nullableRef = (name, description) => ({ allOf: [ref(name)], nullable: true, description })
+const object = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false })
+
+const SHARED = {
+  Reference: object({ id: uuid(), code: str('', { example: 'Q7' }), name: str('', { example: 'Aura Quận 7' }) }),
+  Pagination: object({ page: int('Trang hiện tại, từ 1.', { example: 1 }), page_size: int('Số dòng mỗi trang.', { example: 20 }), total: int('Tổng số dòng khớp bộ lọc.', { example: 3 }) }),
+  Error: object({
+    success: { type: 'boolean', enum: [false] },
+    status: int('Mã HTTP.', { example: 400 }),
+    code: str('Mã lỗi; client rẽ nhánh theo trường này.', { example: 'COMMON_BAD_REQUEST' }),
+    message: str('Mô tả cho lập trình viên, tiếng Anh.', { example: 'name is required' }),
+  }),
+}
+
+const errors = {
+  400: ['COMMON_BAD_REQUEST', 'JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.'],
+  401: ['COMMON_UNAUTHORIZED', 'Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.'],
+  403: ['COMMON_FORBIDDEN', 'Vai trò của tài khoản không được làm việc này.'],
+  404: ['COMMON_NOT_FOUND', 'Không có bản ghi với id đó.'],
+  409: ['COMMON_CONFLICT', 'Trùng mã, đang được dùng, khoảng ngày chồng nhau, hoặc trạng thái hiện tại không cho phép. `message` nói rõ trường hợp nào.'],
+  429: ['COMMON_TOO_MANY_REQUESTS', 'Vượt giới hạn số request; chờ rồi thử lại.'],
+}
+const failure = (...codes) => Object.fromEntries(codes.map((status) => {
+  const [code, description] = errors[status]
+  return [status, { description, content: { 'application/json': { schema: ref('Error'), example: { success: false, status, code, message: '…' } } } }]
+}))
+const envelope = (status, data, paged) => ({
+  description: 'Thành công.',
+  content: { 'application/json': { schema: object({ success: { type: 'boolean', enum: [true] }, status: int('Mã HTTP.', { example: status }), data, ...(paged ? { pagination: ref('Pagination') } : {}) }) } },
+})
+const json = (schema) => ({ required: true, content: { 'application/json': { schema } } })
+const query = (name, schema, description) => ({ name, in: 'query', required: false, schema, description })
+const ID = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' }, description: 'Id công khai (uuid) của bản ghi.' }
+const PAGING = [
+  query('page', { type: 'integer', minimum: 1, default: 1 }, 'Trang, từ 1.'),
+  query('page_size', { type: 'integer', minimum: 1, maximum: 100, default: 20 }, 'Số dòng mỗi trang, tối đa 100.'),
+]
+const Q = (fields) => query('q', { type: 'string' }, `Tìm gần đúng theo ${fields}: không cần dấu, gõ một phần, sai vài ký tự vẫn ra.`)
+const partial = (schema, extra = {}) => ({ type: 'object', minProperties: 1, additionalProperties: false, properties: { ...schema.properties, ...extra }, description: 'Chỉ gửi trường cần đổi. Trường được phép trống thì gửi null để xoá giá trị.' })
+
+/**
+ * The five operations every resource shares. `r`: { path, tag, folder, name (Vietnamese, lower case), schema,
+ * create, update?, filters?, roles, remove ('status' text or false), notes? per operation,
+ * row? (schema of a list row, when the list returns less than the full record) }.
+ */
+function crud(r) {
+  const one = ref(r.schema)
+  const op = (summary, extra) => ({ tags: [r.tag], 'x-apidog-folder': r.folder, summary, ...extra })
+  const who = `Vai trò: ${r.roles}.`
+  const item = {
+    get: op(`Xem một ${r.name}`, { operationId: `get${r.schema}`, description: who, parameters: [ID], responses: { 200: envelope(200, one), ...failure(400, 401, 403, 404, 429) } }),
+    patch: op(`Sửa ${r.name}`, {
+      operationId: `update${r.schema}`, description: [who, r.notes?.update].filter(Boolean).join(' '), parameters: [ID],
+      requestBody: json(r.update ?? partial(r.create)), responses: { 200: envelope(200, one), ...failure(400, 401, 403, 404, 409, 429) },
+    }),
+  }
+  if (r.remove !== false) {
+    item.delete = op(`Xoá ${r.name}`, { operationId: `delete${r.schema}`, description: `${who} ${r.remove}`, parameters: [ID], responses: { 200: envelope(200, one), ...failure(400, 401, 403, 404, 409, 429) } })
+  }
+  return {
+    [r.path]: {
+      get: op(`Danh sách ${r.name}`, { operationId: `list${r.schema}`, description: who, parameters: [...(r.filters ?? []), ...PAGING], responses: { 200: envelope(200, { type: 'array', items: r.row ? ref(r.row) : one }, true), ...failure(400, 401, 403, 429) } }),
+      post: op(`Tạo ${r.name}`, { operationId: `create${r.schema}`, description: [who, r.notes?.create].filter(Boolean).join(' '), requestBody: json(r.create), responses: { 201: envelope(201, one), ...failure(400, 401, 403, 409, 429) } }),
+    },
+    [`${r.path}/{id}`]: item,
+  }
+}
+
+const ACTIVE = ['active', 'inactive']
+const statusFilter = (values) => query('status', { type: 'string', enum: values }, 'Lọc theo trạng thái.')
+const HR = 'hr, admin'
+const ORG = 'Organization'
+const ATT = 'Attendance'
+const REQ = 'Request'
+
+// ---- Organization ----
+
+const branchFields = {
+  code: text('Mã chi nhánh, không trùng.', 'Q7'),
+  name: text('', 'Aura Quận 7'),
+  address: nullable(text('')),
+  timezone: str('Tên múi giờ IANA có thật.', { default: 'Asia/Ho_Chi_Minh' }),
+  work_start_time: time('Giờ bắt đầu làm.', '09:00:00'),
+  work_end_time: time('Giờ kết thúc, phải sau giờ bắt đầu.', '18:00:00'),
+  break_minutes: int('Số phút nghỉ trưa.', { minimum: 0, example: 60 }),
+  work_weekdays: { type: 'array', minItems: 1, items: { type: 'integer', minimum: 1, maximum: 7 }, description: 'Các thứ làm việc, 1 (thứ Hai) đến 7 (Chủ nhật).', example: [1, 2, 3, 4, 5, 6] },
+  late_grace_minutes: int('Số phút được trễ mà không tính trễ.', { minimum: 0, example: 5 }),
+  early_leave_grace_minutes: int('Số phút được về sớm mà không tính.', { minimum: 0, example: 0 }),
+}
+const { break_minutes: _break, work_weekdays: _weekdays, ...branchSummaryFields } = branchFields
+const branches = {
+  file: 'branches', title: 'Chi nhánh',
+  schemas: {
+    Branch: object({ id: uuid(), ...branchFields, status: oneOf(ACTIVE), created_at: instant(), updated_at: instant() }),
+    BranchSummary: { ...object({ id: uuid(), ...branchSummaryFields, status: oneOf(ACTIVE) }), description: 'Một dòng của danh sách. Nghỉ trưa, thứ làm việc và ngày tạo, ngày sửa có ở GET /branches/{id}.' },
+  },
+  paths: crud({
+    path: '/branches', tag: 'Chi nhánh', folder: `${ORG}/Chi nhánh`, name: 'chi nhánh', schema: 'Branch', row: 'BranchSummary', roles: HR,
+    create: object(branchFields, ['code', 'name', 'work_start_time', 'work_end_time', 'work_weekdays']),
+    update: partial(object(branchFields), { status: oneOf(ACTIVE) }),
+    filters: [statusFilter(ACTIVE), Q('mã và tên')],
+    remove: 'Không xoá hẳn: đổi sang `inactive`. Trả 409 nếu còn nhân viên đang làm, máy đang bật hoặc tài khoản đang hoạt động.',
+    notes: { update: 'Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại).' },
+  }),
+}
+
+const codeName = (code, name) => ({ code: text('Mã, không trùng.', code), name: text('', name) })
+const departments = {
+  file: 'departments', title: 'Phòng ban',
+  schemas: { Department: object({ id: uuid(), ...codeName('CHUYEN_MON', 'Chuyên môn'), status: oneOf(ACTIVE) }) },
+  paths: crud({
+    path: '/departments', tag: 'Phòng ban', folder: `${ORG}/Phòng ban`, name: 'phòng ban', schema: 'Department', roles: HR,
+    create: object(codeName('CHUYEN_MON', 'Chuyên môn')),
+    update: partial(object(codeName('CHUYEN_MON', 'Chuyên môn')), { status: oneOf(ACTIVE) }),
+    filters: [statusFilter(ACTIVE), Q('mã và tên')],
+    remove: 'Không xoá hẳn: đổi sang `inactive`. Trả 409 nếu còn nhân viên đang làm.',
+  }),
+}
+
+const positions = {
+  file: 'positions', title: 'Chức danh',
+  schemas: { Position: object({ id: uuid(), ...codeName('BS', 'Bác sĩ') }) },
+  paths: crud({
+    path: '/positions', tag: 'Chức danh', folder: `${ORG}/Chức danh`, name: 'chức danh', schema: 'Position', roles: HR,
+    create: object(codeName('BS', 'Bác sĩ')), filters: [Q('mã và tên')],
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên giữ chức danh này.',
+  }),
+}
+
+const EMPLOYEE_STATUS = ['active', 'on_leave', 'terminated']
+const employeeFields = {
+  code: text('Mã nhân viên, không trùng.', 'NV001'),
+  full_name: text('', 'Nguyễn Thị Hồng Ánh'),
+  phone: nullable(text('')),
+  email: nullable(text('')),
+  branch_id: uuid('Chi nhánh, phải đang hoạt động.'),
+  department_id: uuid('Phòng ban, phải đang hoạt động.'),
+  position_id: nullable(uuid('Chức danh.')),
+  hired_on: nullable(date('Ngày vào làm.')),
+}
+const employeePaths = crud({
+  path: '/employees', tag: 'Nhân viên', folder: `${ORG}/Nhân viên`, name: 'nhân viên', schema: 'Employee', roles: HR,
+  create: object(employeeFields, ['code', 'full_name', 'branch_id', 'department_id']),
+  update: partial(object(employeeFields), { status: oneOf(['active', 'on_leave'], 'Cho nghỉ việc thì dùng /terminate. Đặt `active` cho người đã nghỉ là nhận lại: `terminated_on` tự xoá.') }),
+  filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), query('department_id', { type: 'string', format: 'uuid' }, 'Lọc theo phòng ban.'), statusFilter(EMPLOYEE_STATUS), Q('mã, họ tên, số điện thoại, email')],
+  remove: false,
+  notes: { update: 'Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`).' },
+})
+const employees = {
+  file: 'employees', title: 'Nhân viên',
+  schemas: {
+    Employee: object({
+      id: uuid(), code: str('', { example: 'NV001' }), full_name: str(), phone: nullable(str()), email: nullable(str()),
+      branch: ref('Reference'), department: ref('Reference'), position: nullableRef('Reference', 'null khi chưa có chức danh.'),
+      hired_on: nullable(date()), terminated_on: nullable(date('Ngày làm việc cuối cùng.')), status: oneOf(EMPLOYEE_STATUS), created_at: instant(), updated_at: instant(),
+    }),
+  },
+  paths: {
+    ...employeePaths,
+    '/employees/{id}/terminate': {
+      post: {
+        tags: ['Nhân viên'], 'x-apidog-folder': `${ORG}/Nhân viên`, summary: 'Cho nhân viên nghỉ việc', operationId: 'terminateEmployee',
+        description: `Vai trò: ${HR}. Thay cho xoá: \`status\` thành \`terminated\`, hồ sơ còn nguyên. Ngày nghỉ không ở tương lai và không trước \`hired_on\`. Đã nghỉ rồi trả 409 \`EMPLOYEE_TERMINATED\`.`,
+        parameters: [ID], requestBody: json(object({ terminated_on: date('Ngày làm việc cuối cùng.') })),
+        responses: { 200: envelope(200, ref('Employee')), ...failure(400, 401, 403, 404, 409, 429) },
+      },
+    },
+  },
+}
+
+const INTEGRATION = ['push', 'pull', 'vendor_db', 'file_import']
+const deviceFields = {
+  branch_id: uuid('Chi nhánh đặt máy, phải đang hoạt động.'),
+  serial: text('Số serial, không trùng.', 'ZK-Q7-001'),
+  vendor: nullable(text('')), model: nullable(text('')), name: nullable(text('', 'Máy cửa chính Q7')),
+  integration: oneOf(INTEGRATION, 'Cách lấy dữ liệu từ máy.'),
+}
+const devices = {
+  file: 'devices', title: 'Máy chấm công',
+  schemas: {
+    Device: object({
+      id: uuid(), serial: str(), vendor: nullable(str()), model: nullable(str()), name: nullable(str()), integration: oneOf(INTEGRATION),
+      branch: ref('Reference'), status: oneOf(ACTIVE), last_seen_at: nullable(instant('Lần cuối máy gửi dữ liệu.')), created_at: instant(),
+    }),
+  },
+  paths: crud({
+    path: '/devices', tag: 'Máy chấm công', folder: `${ORG}/Máy chấm công`, name: 'máy chấm công', schema: 'Device', roles: HR,
+    create: object(deviceFields, ['branch_id', 'serial', 'integration']),
+    update: partial(object(deviceFields), { status: oneOf(ACTIVE) }),
+    filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), statusFilter(ACTIVE), Q('serial và tên')],
+    remove: 'Không xoá hẳn: đổi sang `inactive`.',
+  }),
+}
+
+const mappingFields = {
+  device_id: uuid('Máy chấm công.'),
+  device_user_id: text('Mã của nhân viên trên máy đó.', '15'),
+  employee_id: uuid('Nhân viên.'),
+  effective_from: date('Có hiệu lực từ ngày.'),
+  effective_to: nullable(date('Đến hết ngày; null là còn hiệu lực.')),
+}
+const mappings = {
+  file: 'device-user-mappings', title: 'Gán mã trên máy chấm công',
+  schemas: {
+    MappedDevice: object({ id: uuid(), serial: str(), name: nullable(str()) }),
+    DeviceUserMapping: object({ id: uuid(), device: ref('MappedDevice'), device_user_id: str(), employee: ref('Reference'), effective_from: date(), effective_to: nullable(date()) }),
+  },
+  paths: crud({
+    path: '/device-user-mappings', tag: 'Gán mã máy', folder: `${ORG}/Gán mã máy`, name: 'gán mã máy', schema: 'DeviceUserMapping', roles: HR,
+    create: object(mappingFields, ['device_id', 'device_user_id', 'employee_id', 'effective_from']),
+    filters: [query('device_id', { type: 'string', format: 'uuid' }, 'Lọc theo máy.'), query('employee_id', { type: 'string', format: 'uuid' }, 'Lọc theo nhân viên.')],
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database.',
+    notes: { create: 'Cùng một mã trên cùng một máy mà khoảng ngày chồng nhau trả 409.' },
+  }),
+}
+
+const ROLES = ['employee', 'branch_manager', 'hr', 'admin']
+const USER_STATUS = ['active', 'locked']
+const userFields = {
+  email: text('Email đăng nhập, không trùng.', 'hr@example.com'),
+  name: text('Tên hiển thị.'),
+  password: str('Không response nào trả lại mật khẩu.', { minLength: 8, maxLength: 72, format: 'password' }),
+  role: oneOf(ROLES),
+  branch_id: nullable(uuid('Chi nhánh được xem; null là mọi chi nhánh. Bắt buộc với `branch_manager`.')),
+  employee_id: nullable(uuid('Nhân viên gắn với tài khoản.')),
+}
+const USER_SCHEMA = object({
+  id: uuid(), email: str('', { example: 'admin@example.com' }), name: str(), role: oneOf(ROLES), status: oneOf(USER_STATUS),
+  employee: nullableRef('Reference', 'Nhân viên gắn với tài khoản.'), branch: nullableRef('Reference', 'Chi nhánh được xem; null là mọi chi nhánh.'),
+  last_login_at: nullable(instant()), created_at: instant(),
+})
+const users = {
+  file: 'users', title: 'Tài khoản',
+  schemas: { User: USER_SCHEMA },
+  paths: crud({
+    path: '/users', tag: 'Tài khoản', folder: `${ORG}/Tài khoản`, name: 'tài khoản', schema: 'User', roles: 'admin',
+    create: object(userFields, ['email', 'name', 'password', 'role']),
+    update: partial(object(userFields), { status: oneOf(USER_STATUS) }),
+    filters: [query('role', { type: 'string', enum: ROLES }, 'Lọc theo vai trò.'), statusFilter(USER_STATUS), Q('email và tên')],
+    remove: 'Không xoá hẳn: đổi sang `locked`, tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự khoá chính mình (409).',
+    notes: { update: 'Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. Không ai tự đổi vai trò hay tự khoá chính mình (409).' },
+  }),
+}
+
+// ---- Attendance ----
+
+const holidayFields = { holiday_date: date('Mỗi ngày chỉ có một dòng.'), name: text('', 'Quốc khánh') }
+const holidays = {
+  file: 'holidays', title: 'Ngày lễ',
+  schemas: { Holiday: object({ id: uuid(), ...holidayFields }) },
+  paths: crud({
+    path: '/holidays', tag: 'Ngày lễ', folder: `${ATT}/Ngày lễ`, name: 'ngày lễ', schema: 'Holiday', roles: HR,
+    create: object(holidayFields), filters: [query('year', { type: 'integer', example: 2027 }, 'Lọc theo năm.')], remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Sau đó tạo lại được cùng ngày.',
+  }),
+}
+
+const PERIOD_STATUS = ['open', 'manager_review', 'closed']
+const periodFields = { name: text('', 'T12/2026'), start_date: date('Ngày đầu kỳ.'), end_date: date('Ngày cuối kỳ, tính cả ngày này.') }
+const periods = {
+  file: 'attendance-periods', title: 'Kỳ công',
+  schemas: { AttendancePeriod: object({ id: uuid(), ...periodFields, status: oneOf(PERIOD_STATUS), closed_at: nullable(instant('Lúc chốt kỳ.')) }) },
+  paths: crud({
+    path: '/attendance-periods', tag: 'Kỳ công', folder: `${ATT}/Kỳ công`, name: 'kỳ công', schema: 'AttendancePeriod', roles: HR,
+    create: object(periodFields), filters: [statusFilter(PERIOD_STATUS)],
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Chỉ xoá được kỳ đang `open` (kỳ khác trả 409); trả 409 nếu kỳ đã có ngày công hoặc bảng công.',
+    notes: { create: 'Kỳ mới ở trạng thái `open`. Hai kỳ chồng ngày trả 409.', update: 'Chỉ sửa được kỳ đang `open` (kỳ khác trả 409).' },
+  }),
+}
+
+// ---- Request ----
+
+const REQUEST_TYPES = ['missing_punch', 'late_explanation', 'overtime']
+const APPROVERS = ['branch_manager', 'hr', 'admin']
+const flows = {
+  file: 'approval-flows', title: 'Luồng duyệt đơn',
+  schemas: { ApprovalFlow: object({ id: uuid(), request_type: oneOf(REQUEST_TYPES), step: int('Thứ tự bước, từ 1, do server đánh số.', { example: 1 }), approver_role: oneOf(APPROVERS) }) },
+  paths: crud({
+    path: '/approval-flows', tag: 'Luồng duyệt đơn', folder: `${REQ}/Luồng duyệt đơn`, name: 'bước duyệt', schema: 'ApprovalFlow', roles: HR,
+    create: object({ request_type: oneOf(REQUEST_TYPES), approver_role: oneOf(APPROVERS) }),
+    update: object({ approver_role: oneOf(APPROVERS) }),
+    filters: [query('request_type', { type: 'string', enum: REQUEST_TYPES }, 'Lọc theo loại đơn.')],
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Chỉ xoá được bước cuối của loại đơn (bước khác trả 409), nên các bước luôn liền nhau.',
+    notes: { create: 'Bước mới luôn nối vào cuối.', update: 'Chỉ đổi được vai trò duyệt.' },
+  }),
+}
+
+// ---- Auth ----
+
+const TOKENS = object({
+  access_token: str('JWT, gửi trong header Authorization: Bearer.'),
+  refresh_token: str('Dùng được đúng một lần.'),
+  access_token_expires_at: instant(), refresh_token_expires_at: instant(),
+})
+const authOp = (summary, extra) => ({ tags: ['Đăng nhập'], 'x-apidog-folder': 'Đăng nhập', summary, ...extra })
+const auth = {
+  file: 'auth', title: 'Đăng nhập',
+  schemas: { TokenPair: TOKENS, User: USER_SCHEMA },
+  paths: {
+    '/auth/login': {
+      post: authOp('Đăng nhập', {
+        operationId: 'login', security: [], description: 'Lỗi không cho biết email không tồn tại hay sai mật khẩu. Sai quá số lần cho phép thì email đó bị từ chối 429 một thời gian.',
+        requestBody: json(object({ email: str('', { format: 'email', example: 'admin@example.com' }), password: str('', { format: 'password' }) })),
+        responses: { 200: envelope(200, ref('TokenPair')), ...failure(400, 401, 429) },
+      }),
+    },
+    '/auth/refresh': {
+      post: authOp('Làm mới token', {
+        operationId: 'refreshToken', security: [], description: 'Trả cặp token mới; cặp cũ hết hiệu lực ngay. Gửi lại một refresh token đã dùng thì cả phiên bị xoá.',
+        requestBody: json(object({ refresh_token: str() })), responses: { 200: envelope(200, ref('TokenPair')), ...failure(400, 401, 429) },
+      }),
+    },
+    '/auth/logout': {
+      post: authOp('Đăng xuất', {
+        operationId: 'logout', description: 'Kết thúc phiên của thiết bị đang gọi; các thiết bị khác không bị ảnh hưởng.',
+        responses: { 200: envelope(200, { nullable: true, description: 'Không có dữ liệu.' }), ...failure(401, 429) },
+      }),
+    },
+    '/auth/me': {
+      get: authOp('Tài khoản đang dùng', { operationId: 'getMe', responses: { 200: envelope(200, ref('User')), ...failure(401, 429) } }),
+    },
+  },
+}
+
+// ---- Output ----
+
+const MODULES = [auth, branches, departments, positions, employees, devices, mappings, users, holidays, periods, flows]
+
+const document = (title, modules) => ({
+  openapi: '3.0.3',
+  info: {
+    title, version: '0.1.0',
+    description: 'API nhân sự và chấm công. Hệ thống chỉ xoá mềm: DELETE đổi trạng thái hoặc ghi deleted_at, không dòng nào bị xoá khỏi database. Mọi response theo khuôn { success, status, data } (danh sách thêm pagination); lỗi theo khuôn { success, status, code, message }. Chi tiết: docs/api/.',
+  },
+  servers: [
+    { url: 'http://127.0.0.1:8081/api/v1', description: 'Backend chạy bằng docker compose (API_PORT trong hr_crm_be/.env)' },
+    { url: 'http://localhost:5173/api/v1', description: 'Qua proxy của frontend (npm run dev)' },
+  ],
+  security: [{ bearerAuth: [] }],
+  tags: [...new Set(modules.flatMap((m) => Object.values(m.paths).flatMap((p) => Object.values(p).flatMap((o) => o.tags))))].map((name) => ({ name })),
+  paths: Object.assign({}, ...modules.map((m) => m.paths)),
+  components: {
+    securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'access_token từ /auth/login.' } },
+    schemas: { ...SHARED, ...Object.assign({}, ...modules.map((m) => m.schemas)) },
+  },
+})
+
+const save = (file, doc) => writeFileSync(new URL(file, import.meta.url), `${JSON.stringify(doc, null, 2)}\n`)
+for (const m of MODULES) save(`${m.file}.json`, document(`HR CRM – ${m.title}`, [m]))
+save('hr-crm.all.json', document('HR CRM API', MODULES))
+console.log(`${MODULES.length} files + hr-crm.all.json, ${MODULES.reduce((n, m) => n + Object.values(m.paths).reduce((k, p) => k + Object.keys(p).length, 0), 0)} operations`)

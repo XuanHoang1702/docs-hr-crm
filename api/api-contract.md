@@ -1,0 +1,109 @@
+# HRM – API Contract (tổng quan)
+
+Bản nháp v0.1, ngày 2026-12-07. Phạm vi: Quản lý chi nhánh và Chấm công.
+
+File này cho biết hệ thống có gì: mọi endpoint, đã có hay còn là đề xuất, và chi tiết nằm ở file nào. Chi tiết từng phần được tách ra các file nhỏ bên dưới.
+
+Tài liệu được suy ra từ hai nguồn:
+
+- Schema tại `hr_crm_be/src/db/migrations/0001_init.sql` (đã chạy trong database dev). Bản rút gọn để vẽ sơ đồ: `docs/db/schema-diagram.sql`.
+- Thiết kế nghiệp vụ tại `docs/domain driven-desgin/base-br.md` (gọi tắt là "tài liệu DDD").
+
+**Đã có** nghĩa là đã code và đã chạy thử. **Đề xuất** nghĩa là chưa code, cần bạn duyệt.
+
+## Các file
+
+| File | Nội dung |
+|---|---|
+| [conventions.md](conventions.md) | Quy ước chung: địa chỉ, khuôn response, mã lỗi, kiểu dữ liệu, quy tắc ghi, CRUD, phân trang, tìm kiếm |
+| [auth.md](auth.md) | Đăng nhập, token, rate limit, phân quyền theo vai trò và chi nhánh, xem nhật ký |
+| [organization.md](organization.md) | Chi nhánh, phòng ban, chức danh, nhân viên, máy chấm công, gán mã máy, tài khoản |
+| [attendance.md](attendance.md) | Ngày lễ, lượt chấm, ngày công, kỳ công, bảng công; cách tính công |
+| [requests.md](requests.md) | Luồng duyệt và đơn từ |
+| [behavior-rules.md](behavior-rules.md) | Các bất biến nghiệp vụ, ai giữ (database hay service), sơ đồ chuyển trạng thái |
+| [schema-verification.md](schema-verification.md) | Kết quả thử schema và các điểm thiết kế còn mở |
+| [roadmap.md](roadmap.md) | Kế hoạch theo giai đoạn, cách thêm một tài nguyên, các quyết định cần chốt |
+| [openapi/](openapi/README.md) | Đặc tả OpenAPI của các endpoint đã có, mỗi tài nguyên một file, để import vào Apidog |
+
+## Hiện trạng
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Schema 16 bảng trong database `hr_crm` | Đã có. Chạy sạch trên PostgreSQL 18.7; chưa thử trên PostgreSQL 15 |
+| Dữ liệu mẫu (`hr_crm_be/src/db/seeds/dev_sample.sql`) | Đã có: 2 chi nhánh, 3 chức danh, giờ làm việc thứ Hai đến thứ Bảy của mỗi chi nhánh, 3 nhân viên |
+| `GET /health` | Đã có |
+| CRUD cho 10 bảng người dùng quản lý: `branches`, `departments`, `positions`, `employees`, `users`, `devices`, `device_user_mappings`, `holidays`, `approval_flows`, `attendance_periods` | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có), [Organization](organization.md) đến [Request](requests.md)). Mỗi thao tác ghi tạo một dòng `audit_logs` |
+| Phân trang và tìm kiếm gần đúng dùng chung cho mọi danh sách | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có)) |
+| Đăng nhập: `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` | Đã có (xem [Đăng nhập](auth.md)). Phiên đăng nhập lưu trong Redis |
+| Phân quyền theo vai trò | Đã có bản tối thiểu (xem [Xác thực và phân quyền](auth.md#xác-thực-và-phân-quyền)): quản lý dữ liệu cần `hr` hoặc `admin`, quản lý tài khoản cần `admin` |
+| Phân quyền theo chi nhánh; đơn và duyệt đơn; import lượt chấm; tính công; chốt kỳ; bảng công; xem nhật ký | Đề xuất |
+
+Xem database: host `127.0.0.1`, port `5433`, database `hr_crm`, user `hr_crm`, mật khẩu trong `hr_crm_be/.env`.
+
+## Tất cả endpoint
+
+Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Vai trò: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. "CRUD" là đủ năm thao tác: danh sách, xem một, tạo, sửa (`PATCH`), xoá (xem [conventions.md](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có)).
+
+### Đăng nhập và nhật ký — [auth.md](auth.md)
+
+| Method | Đường dẫn | Ai | Việc | Trạng thái |
+|---|---|---|---|---|
+| POST | `/auth/login` | công khai | Đăng nhập, nhận cặp token | Đã có |
+| POST | `/auth/refresh` | công khai | Đổi refresh token lấy cặp token mới | Đã có |
+| POST | `/auth/logout` | đã đăng nhập | Kết thúc phiên của thiết bị đang gọi | Đã có |
+| GET | `/auth/me` | đã đăng nhập | Tài khoản đang dùng | Đã có |
+| POST | `/auth/change-password` | đã đăng nhập | Tự đổi mật khẩu | Đề xuất |
+| GET | `/audit-logs` | HR, AD | Xem nhật ký thao tác | Đề xuất |
+
+### Organization — [organization.md](organization.md)
+
+| Method | Đường dẫn | Ai | Việc | Trạng thái |
+|---|---|---|---|---|
+| CRUD | `/branches` | HR, AD | Chi nhánh và giờ làm việc; xoá là đổi sang `inactive` | Đã có |
+| CRUD | `/departments` | HR, AD | Phòng ban; xoá là đổi sang `inactive` | Đã có |
+| CRUD | `/positions` | HR, AD | Chức danh; xoá mềm | Đã có |
+| CRUD trừ xoá | `/employees` | HR, AD | Nhân viên; đổi `branch_id` là điều chuyển | Đã có |
+| POST | `/employees/:id/terminate` | HR, AD | Cho nghỉ việc (thay cho xoá) | Đã có |
+| CRUD | `/devices` | HR, AD | Máy chấm công; xoá là đổi sang `inactive` | Đã có |
+| CRUD | `/device-user-mappings` | HR, AD | Mã trên máy ứng với nhân viên nào, từ ngày nào | Đã có |
+| CRUD | `/users` | AD | Tài khoản đăng nhập; xoá là khoá | Đã có |
+
+### Attendance — [attendance.md](attendance.md)
+
+| Method | Đường dẫn | Ai | Việc | Trạng thái |
+|---|---|---|---|---|
+| CRUD | `/holidays` | HR, AD | Ngày lễ | Đã có |
+| CRUD | `/attendance-periods` | HR, AD | Kỳ công; chỉ sửa, xoá khi đang `open` | Đã có |
+| POST | `/attendance-periods/:id/review` | HR, AD | Chuyển kỳ cho quản lý xác nhận | Đề xuất |
+| POST | `/attendance-periods/:id/close` | HR, AD | Chốt kỳ | Đề xuất |
+| POST | `/attendance-periods/:id/reopen` | AD | Mở lại kỳ, bắt buộc có lý do | Đề xuất |
+| POST | `/attendance-periods/:id/timesheets/generate` | HR, AD | Tổng hợp bảng công | Đề xuất |
+| GET | `/attendance-periods/:id/timesheets` | NV xem của mình; QL, HR, AD | Bảng công của kỳ | Đề xuất |
+| POST | `/timesheets/:id/confirm` | QL | Xác nhận một bảng công | Đề xuất |
+| POST | `/punches/import` | HR, AD | Tải file lượt chấm của một máy | Đề xuất |
+| GET | `/punches` | NV xem của mình; QL, HR, AD | Lượt chấm thô | Đề xuất |
+| GET | `/punches/unmapped` | HR, AD | Lượt chấm chưa biết của ai | Đề xuất |
+| GET | `/attendance-days` | NV xem của mình; QL, HR, AD | Ngày công | Đề xuất |
+| GET | `/attendance-days/:id` | như trên | Một ngày công, kèm lượt chấm và đơn đã áp | Đề xuất |
+| POST | `/attendance-days/:id/confirm` | QL | Xác nhận một ngày bất thường | Đề xuất |
+| POST | `/attendance/recalculate` | HR, AD | Tính lại ngày công | Đề xuất |
+
+### Request — [requests.md](requests.md)
+
+| Method | Đường dẫn | Ai | Việc | Trạng thái |
+|---|---|---|---|---|
+| CRUD | `/approval-flows` | HR, AD | Các bước duyệt của từng loại đơn | Đã có |
+| POST | `/requests` | mọi vai trò | Tạo đơn cho chính mình | Đề xuất |
+| GET | `/requests` | NV xem của mình; QL, HR, AD | Danh sách đơn | Đề xuất |
+| GET | `/requests/:id` | người tạo, người có quyền duyệt | Một đơn, kèm lịch sử duyệt | Đề xuất |
+| POST | `/requests/:id/cancel` | người tạo | Huỷ đơn chưa duyệt xong | Đề xuất |
+| POST | `/requests/:id/approve` | QL, HR, AD | Duyệt bước hiện tại | Đề xuất |
+| POST | `/requests/:id/reject` | QL, HR, AD | Từ chối, bắt buộc có lý do | Đề xuất |
+
+## Khi thêm hoặc đổi endpoint
+
+1. Ghi chi tiết vào file nghiệp vụ tương ứng (trường, lọc, quy tắc, ví dụ).
+2. Nếu endpoint đã có trong backend: sửa `openapi/build.mjs` rồi chạy `node build.mjs`.
+3. Thêm hoặc sửa dòng của nó trong bảng "Tất cả endpoint" ở trên, và cập nhật "Hiện trạng" nếu một phần chuyển từ đề xuất sang đã có.
+
+Các điểm đang chờ bạn quyết nằm ở [roadmap.md](roadmap.md#quyết-định-cần-bạn-chốt).
