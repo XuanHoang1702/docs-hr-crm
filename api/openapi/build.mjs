@@ -36,6 +36,7 @@ const errors = {
   404: ['COMMON_NOT_FOUND', 'Không có bản ghi với id đó.'],
   409: ['COMMON_CONFLICT', 'Trùng mã, đang được dùng, khoảng ngày chồng nhau, hoặc trạng thái hiện tại không cho phép. `message` nói rõ trường hợp nào.'],
   429: ['COMMON_TOO_MANY_REQUESTS', 'Vượt giới hạn số request; chờ rồi thử lại.'],
+  503: ['COMMON_SERVICE_UNAVAILABLE', 'Dịch vụ AI chưa được cấu hình hoặc không trả lời; thử lại sau.'],
 }
 const failure = (...codes) => Object.fromEntries(codes.map((status) => {
   const [code, description] = errors[status]
@@ -370,9 +371,63 @@ const auth = {
   },
 }
 
+const BLOCKS = { type: 'array', minItems: 1, items: { type: 'object', required: ['type'], properties: { type: str('text, tool_use, tool_result, thinking…') }, additionalProperties: true }, description: 'Khối nội dung của một lượt trước, gửi lại nguyên vẹn như đã nhận.' }
+const assistant = {
+  file: 'assistant', title: 'Trợ lý AI',
+  schemas: {
+    ChatMessage: object({ role: oneOf(['user', 'assistant']), content: { oneOf: [str('Lời người dùng gõ.', { maxLength: 4000, example: 'Thêm chức danh Điều dưỡng, mã DD' }), BLOCKS] } }),
+    ChatReply: object({ content: { ...BLOCKS, minItems: 0 }, stop_reason: nullable(str('tool_use: chạy các lời gọi API trong content rồi gửi kết quả lên; end_turn: xong; refusal, max_tokens: dừng và báo người dùng.', { example: 'tool_use' })) }),
+  },
+  paths: {
+    '/assistant/messages': {
+      post: {
+        tags: ['Trợ lý AI'], 'x-apidog-folder': 'Assistant/Trợ lý AI', summary: 'Gửi cuộc trò chuyện, nhận lượt kế tiếp của trợ lý', operationId: 'assistantChat',
+        description: 'Chỉ cần đăng nhập. Server không lưu hội thoại: mỗi lần gửi lại toàn bộ. Trợ lý trả về các lời gọi API (khối tool_use, tên api_request, input { method, path, body }) để client chạy bằng token của chính người dùng; thao tác ghi phải được người dùng đồng ý trước. Chi tiết: docs/api/assistant.md.',
+        requestBody: json(object({ messages: { type: 'array', minItems: 1, maxItems: 200, items: ref('ChatMessage'), description: 'Bắt đầu và kết thúc bằng lượt của user.' } })),
+        responses: { 200: envelope(200, ref('ChatReply')), ...failure(400, 401, 429, 503) },
+      },
+    },
+  },
+}
+
+const AUDITED = ['branches', 'departments', 'positions', 'employees', 'users', 'roles', 'devices', 'device_user_mappings', 'holidays', 'approval_flows', 'attendance_periods']
+const VIAS = ['user', 'assistant']
+const auditOp = (summary, extra) => ({ tags: ['Nhật ký thao tác'], 'x-apidog-folder': 'Access/Nhật ký thao tác', summary, ...extra })
+const auditLogs = {
+  file: 'audit-logs', title: 'Nhật ký thao tác',
+  schemas: {
+    AuditLog: object({
+      id: uuid(), created_at: instant('Lúc thao tác.'),
+      actor: nullable(object({ id: uuid(), name: text('', 'Nguyễn Thị HR') })),
+      via: oneOf(VIAS, 'user: người dùng tự thao tác. assistant: trợ lý AI làm theo lệnh của actor.'),
+      entity: oneOf(AUDITED, 'Tên bảng.'), entity_id: nullable(uuid('Bản ghi bị đổi.')),
+      action: str('create, update, delete, terminate.', { example: 'update' }), reason: nullable(text('Lý do, nếu thao tác yêu cầu.')),
+      before: { type: 'object', nullable: true, additionalProperties: true, description: 'Bản ghi trước thay đổi; null khi tạo.' },
+      after: { type: 'object', nullable: true, additionalProperties: true, description: 'Bản ghi sau thay đổi; null khi xoá.' },
+    }),
+  },
+  paths: {
+    '/audit-logs': {
+      get: auditOp('Danh sách nhật ký thao tác', {
+        operationId: 'listAuditLogs',
+        description: 'Quyền: `audit_log.read`. Mới nhất trước. Chỉ đọc. Tài khoản phạm vi khác `all` chỉ thấy thao tác của chính mình.',
+        parameters: [
+          query('entity', { type: 'string', enum: AUDITED }, 'Lọc theo bảng.'), query('entity_id', { type: 'string', format: 'uuid' }, 'Lọc theo bản ghi bị đổi.'),
+          query('actor_id', { type: 'string', format: 'uuid' }, 'Lọc theo tài khoản ra lệnh.'), query('via', { type: 'string', enum: VIAS }, 'Tự thao tác hay qua trợ lý AI.'),
+          query('from', { type: 'string', format: 'date' }, 'Từ ngày (giờ Việt Nam).'), query('to', { type: 'string', format: 'date' }, 'Đến ngày (giờ Việt Nam).'), ...PAGING,
+        ],
+        responses: { 200: envelope(200, { type: 'array', items: ref('AuditLog') }, true), ...failure(400, 401, 403, 429) },
+      }),
+    },
+    '/audit-logs/{id}': {
+      get: auditOp('Xem một dòng nhật ký', { operationId: 'getAuditLog', description: 'Quyền: `audit_log.read`.', parameters: [ID], responses: { 200: envelope(200, ref('AuditLog')), ...failure(400, 401, 403, 404, 429) } }),
+    },
+  },
+}
+
 // ---- Output ----
 
-const MODULES = [auth, branches, departments, positions, employees, devices, mappings, users, roles, holidays, periods, flows]
+const MODULES = [auth, branches, departments, positions, employees, devices, mappings, users, roles, holidays, periods, flows, assistant, auditLogs]
 
 const document = (title, modules) => ({
   openapi: '3.0.3',

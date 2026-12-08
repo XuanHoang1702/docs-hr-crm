@@ -8,7 +8,7 @@ Cột "Ai" ghi bốn vai trò có sẵn: NV = `employee`, QL = `branch_manager`,
 
 | Method | Đường dẫn | Ai | Ý nghĩa |
 |---|---|---|---|
-| GET | `/audit-logs` | HR, AD | Lọc `?entity=&entity_id=&actor_id=&from=&to=` |
+| GET | `/audit-logs`, `/audit-logs/:id` | `audit_log.read` (HR, AD) | **Đã có.** Nhật ký thao tác, mới nhất trước, chỉ đọc. Lọc `?entity=&entity_id=&actor_id=&via=&from=&to=`, phân trang như mọi danh sách. Xem [Nhật ký thao tác](#nhật-ký-thao-tác) |
 | POST | `/auth/login` | công khai | **Đã có.** Gửi `email`, `password`; trả cặp token |
 | POST | `/auth/refresh` | công khai | **Đã có.** Gửi `refresh_token`; trả cặp token mới, cặp cũ hết hiệu lực ngay |
 | POST | `/auth/logout` | đã đăng nhập | **Đã có.** Kết thúc phiên của thiết bị đang gọi; các thiết bị khác không bị ảnh hưởng |
@@ -133,3 +133,33 @@ Các lỗi 409 trên dùng mã `COMMON_CONFLICT`, `message` nói rõ trường h
 
 - Đăng nhập đã có; phiên đăng nhập nằm trong Redis, không nằm trong schema.
 - FE giữ kết quả `/auth/me` cho tới khi tải lại trang, nên menu của một người đang mở trang chỉ đổi theo quyền mới sau khi họ tải lại; backend thì chặn ngay.
+
+## Nhật ký thao tác
+
+Mỗi thao tác ghi (tạo, sửa, xoá, cho nghỉ việc) tạo một dòng `audit_logs` trong cùng transaction với thay đổi. Nhật ký chỉ đọc: không có endpoint tạo, sửa hay xoá (405).
+
+```json
+{
+  "id": "0d3c6a0e-6a53-4d8b-9a55-2f1f3f1f7c11",
+  "created_at": "2026-12-08T06:53:47.136853Z",
+  "actor": { "id": "7c1e…", "name": "Nguyễn Thị HR" },
+  "via": "assistant",
+  "entity": "positions",
+  "entity_id": "c0ed1019-35c6-4f7a-938c-8cac542afbbe",
+  "action": "create",
+  "reason": null,
+  "before": null,
+  "after": { "id": "c0ed1019-…", "code": "DD", "name": "Điều dưỡng" }
+}
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `actor` | Tài khoản **ra lệnh**. Thao tác nhờ trợ lý AI làm vẫn ghi tài khoản của người dùng, không có "tài khoản AI" |
+| `via` | `user`: người dùng tự thao tác. `assistant`: trợ lý AI thực hiện theo lệnh của `actor` (request mang header `X-Client-Via: assistant`; giá trị khác trả 400) |
+| `entity`, `entity_id` | Tên bảng và uuid của bản ghi bị đổi. `entity` là một trong: `branches`, `departments`, `positions`, `employees`, `users`, `roles`, `devices`, `device_user_mappings`, `holidays`, `approval_flows`, `attendance_periods` |
+| `action` | `create`, `update`, `delete`, `terminate` |
+| `before`, `after` | Bản ghi trước và sau thay đổi, đúng hình dạng API trả lúc đó (không có mật khẩu). `before` là `null` khi tạo, `after` là `null` khi xoá |
+
+- Lọc: `entity` và `via` phải là giá trị trong danh sách (sai trả 400); `entity_id`, `actor_id` là uuid; `from`, `to` là ngày (`YYYY-MM-DD`) tính theo giờ Việt Nam, `from` không sau `to`.
+- Tài khoản phạm vi `all` xem được thao tác của mọi người. Phạm vi `branch` hoặc `own` chỉ xem được thao tác của chính mình (lọc `actor_id` của người khác trả 403), vì nhật ký chứa dữ liệu của mọi chi nhánh.

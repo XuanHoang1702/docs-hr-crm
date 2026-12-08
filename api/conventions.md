@@ -37,6 +37,7 @@ FE rẽ nhánh theo `code`, không theo `message`. Danh sách trả mảng trong
 | 409 | `COMMON_CONFLICT` | Trùng mã (UNIQUE); xoá bản ghi đang được dùng; khoảng ngày chồng lên bản ghi khác; trạng thái hiện tại không cho phép. `message` nói rõ trường hợp nào | Đã có |
 | 409 | `EMPLOYEE_TERMINATED` | Đổi chi nhánh, hoặc cho nghỉ lần nữa, một nhân viên đã nghỉ việc | Đã có |
 | 429 | `COMMON_TOO_MANY_REQUESTS` | Một địa chỉ IP gọi quá số request cho phép, hoặc một email đăng nhập sai quá số lần cho phép; chờ hết khoảng thời gian rồi thử lại | Đã có |
+| 503 | `COMMON_SERVICE_UNAVAILABLE` | Dịch vụ bên ngoài mà request cần (AI của trợ lý) chưa được cấu hình hoặc không trả lời; thử lại sau | Đã có |
 | 500 | `COMMON_INTERNAL_SERVER_ERROR` | Lỗi server; chi tiết chỉ ghi vào log | Đã có |
 
 Mã lỗi nghiệp vụ (Đề xuất). Mỗi mã ứng với một bất biến ở [Quy tắc hành vi](behavior-rules.md).

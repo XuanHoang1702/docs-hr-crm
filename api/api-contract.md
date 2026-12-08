@@ -20,6 +20,7 @@ Tài liệu được suy ra từ hai nguồn:
 | [organization.md](organization.md) | Chi nhánh, phòng ban, chức danh, nhân viên, máy chấm công, gán mã máy, tài khoản |
 | [attendance.md](attendance.md) | Ngày lễ, lượt chấm, ngày công, kỳ công, bảng công; cách tính công |
 | [requests.md](requests.md) | Luồng duyệt và đơn từ |
+| [assistant.md](assistant.md) | Trợ lý AI: người dùng nhờ AI thao tác thay mình |
 | [behavior-rules.md](behavior-rules.md) | Các bất biến nghiệp vụ, ai giữ (database hay service), sơ đồ chuyển trạng thái |
 | [schema-verification.md](schema-verification.md) | Kết quả thử schema và các điểm thiết kế còn mở |
 | [roadmap.md](roadmap.md) | Kế hoạch theo giai đoạn, cách thêm một tài nguyên, các quyết định cần chốt |
@@ -37,7 +38,9 @@ Tài liệu được suy ra từ hai nguồn:
 | Đăng nhập: `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` | Đã có (xem [Đăng nhập](auth.md)). Phiên đăng nhập lưu trong Redis |
 | Vai trò và quyền | Đã có (xem [Xác thực và phân quyền](auth.md#xác-thực-và-phân-quyền)): vai trò do người dùng quản lý ở `/roles`, mỗi endpoint kiểm tra quyền `<tài nguyên>.read` / `.write` của vai trò |
 | Phạm vi dữ liệu theo chi nhánh | Đã có cho `/employees`; các endpoint dữ liệu nhân viên còn lại áp khi được làm |
-| Đơn và duyệt đơn; import lượt chấm; tính công; chốt kỳ; bảng công; xem nhật ký | Đề xuất |
+| Xem nhật ký thao tác (`GET /audit-logs`) | Đã có (xem [Nhật ký thao tác](auth.md#nhật-ký-thao-tác)); mỗi dòng ghi người ra lệnh và cách thực hiện (`via`: tự thao tác hay qua trợ lý AI) |
+| Trợ lý AI (`POST /assistant/messages`) | Đã có (xem [Trợ lý AI](assistant.md)): AI thao tác thay người dùng qua các endpoint đã có, trong đúng quyền của tài khoản; thao tác ghi phải được người dùng đồng ý |
+| Đơn và duyệt đơn; import lượt chấm; tính công; chốt kỳ; bảng công | Đề xuất |
 
 Xem database: host `127.0.0.1`, port `5433`, database `hr_crm`, user `hr_crm`, mật khẩu trong `hr_crm_be/.env`.
 
@@ -56,7 +59,7 @@ Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Cột "Ai" g
 | CRUD | `/roles` | AD (HR chỉ xem) | Vai trò, quyền và phạm vi dữ liệu của vai trò; xoá mềm | Đã có |
 | GET | `/permissions` | AD, HR | Danh mục quyền, chỉ đọc | Đã có |
 | POST | `/auth/change-password` | đã đăng nhập | Tự đổi mật khẩu | Đề xuất |
-| GET | `/audit-logs` | HR, AD | Xem nhật ký thao tác | Đề xuất |
+| GET | `/audit-logs`, `/audit-logs/:id` | HR, AD | Xem nhật ký thao tác: ai làm gì, lúc nào, tự làm hay qua trợ lý AI | Đã có |
 
 ### Organization — [organization.md](organization.md)
 
@@ -103,10 +106,17 @@ Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Cột "Ai" g
 | POST | `/requests/:id/approve` | QL, HR, AD | Duyệt bước hiện tại | Đề xuất |
 | POST | `/requests/:id/reject` | QL, HR, AD | Từ chối, bắt buộc có lý do | Đề xuất |
 
+### Trợ lý AI — [assistant.md](assistant.md)
+
+| Method | Đường dẫn | Ai | Việc | Trạng thái |
+|---|---|---|---|---|
+| POST | `/assistant/messages` | đã đăng nhập | Gửi cuộc trò chuyện, nhận lượt kế tiếp của trợ lý AI | Đã có |
+
 ## Khi thêm hoặc đổi endpoint
 
 1. Ghi chi tiết vào file nghiệp vụ tương ứng (trường, lọc, quy tắc, ví dụ).
 2. Nếu endpoint đã có trong backend: sửa `openapi/build.mjs` rồi chạy `node build.mjs`.
-3. Thêm hoặc sửa dòng của nó trong bảng "Tất cả endpoint" ở trên, và cập nhật "Hiện trạng" nếu một phần chuyển từ đề xuất sang đã có.
+3. Nếu endpoint đã có trong backend: thêm hoặc sửa nó trong `hr_crm_be/src/service/assistant_prompt.md` để trợ lý AI dùng được.
+4. Thêm hoặc sửa dòng của nó trong bảng "Tất cả endpoint" ở trên, và cập nhật "Hiện trạng" nếu một phần chuyển từ đề xuất sang đã có.
 
 Các điểm đang chờ bạn quyết nằm ở [roadmap.md](roadmap.md#quyết-định-cần-bạn-chốt).
