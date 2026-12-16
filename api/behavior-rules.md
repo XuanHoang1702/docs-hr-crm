@@ -17,6 +17,7 @@ Các bất biến lấy từ tài liệu DDD. Cột "Ai giữ" cho biết databa
 | Chỉ kỳ công đang `open` mới sửa hoặc xoá được | Service, đã thử |
 | Không ai tự đổi vai trò hay tự khoá tài khoản của chính mình | Service, đã thử |
 | Không tự nâng quyền: chỉ cấp cho vai trò những quyền mình đang có; chỉ tạo, sửa, xoá tài khoản có vai trò không nhiều quyền hơn mình | Service, đã thử |
+| Không tự nới phạm vi: `user.read`, `user.write`, `role.write` chỉ thuộc vai trò phạm vi `all`, và tài khoản không thấy mọi chi nhánh thì mất ba quyền đó; tài khoản có vai trò mang chúng không gắn chi nhánh | Service, đã thử |
 | Luôn còn ít nhất một tài khoản admin (vai trò hệ thống) đang hoạt động | Service, đã thử |
 | Vai trò hệ thống giữ nguyên mã, phạm vi và mọi quyền; chỉ có một vai trò hệ thống | Service và database (unique index), đã thử |
 | Tập quyền của vai trò: mã có trong danh mục, không lặp, quyền nào cũng kèm quyền xem của cùng tài nguyên | Service, đã thử |

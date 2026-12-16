@@ -318,7 +318,7 @@
                   },
                   "scope": {
                     "type": "string",
-                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh.",
+                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
                     "enum": [
                       "own",
                       "branch",
@@ -332,6 +332,10 @@
                       "example": "employee.read"
                     },
                     "description": "Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên."
+                  },
+                  "requires_otp": {
+                    "type": "boolean",
+                    "description": "Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`."
                   }
                 },
                 "required": [
@@ -644,7 +648,7 @@
                   },
                   "scope": {
                     "type": "string",
-                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh.",
+                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
                     "enum": [
                       "own",
                       "branch",
@@ -658,6 +662,10 @@
                       "example": "employee.read"
                     },
                     "description": "Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên."
+                  },
+                  "requires_otp": {
+                    "type": "boolean",
+                    "description": "Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`."
                   }
                 },
                 "description": "Chỉ gửi trường cần đổi. Trường được phép trống thì gửi null để xoá giá trị."
@@ -1066,7 +1074,7 @@
           },
           "scope": {
             "type": "string",
-            "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh.",
+            "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
             "enum": [
               "own",
               "branch",
@@ -1081,9 +1089,13 @@
             },
             "description": "Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên."
           },
+          "requires_otp": {
+            "type": "boolean",
+            "description": "Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`."
+          },
           "is_system": {
             "type": "boolean",
-            "description": "Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên và mô tả; không xoá được."
+            "description": "Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên, mô tả và `requires_otp`; không xoá được."
           }
         },
         "required": [
@@ -1093,6 +1105,7 @@
           "description",
           "scope",
           "permissions",
+          "requires_otp",
           "is_system"
         ],
         "additionalProperties": false

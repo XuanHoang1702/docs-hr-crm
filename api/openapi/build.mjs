@@ -237,13 +237,14 @@ const roleFields = {
   code: text('Mã vai trò, không trùng.', 'ke_toan'),
   name: text('', 'Kế toán'),
   description: nullable(text('')),
-  scope: oneOf(SCOPES, 'Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh.'),
+  scope: oneOf(SCOPES, 'Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).'),
   permissions: PERMISSIONS,
+  requires_otp: { type: 'boolean', description: 'Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`.' },
 }
 const roles = {
   file: 'roles', title: 'Vai trò và quyền',
   schemas: {
-    Role: object({ id: uuid(), ...roleFields, is_system: { type: 'boolean', description: 'Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên và mô tả; không xoá được.' } }),
+    Role: object({ id: uuid(), ...roleFields, is_system: { type: 'boolean', description: 'Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên, mô tả và `requires_otp`; không xoá được.' } }),
     PermissionGroup: object({ group: oneOf(['organization', 'attendance', 'request', 'access']), permissions: { type: 'array', items: str('', { example: 'employee.read' }) } }),
   },
   paths: {
@@ -268,7 +269,7 @@ const userFields = {
   name: text('Tên hiển thị.'),
   password: str('Không response nào trả lại mật khẩu.', { minLength: 8, maxLength: 72, format: 'password' }),
   role_id: uuid('Vai trò, phải tồn tại. Chỉ gán được vai trò có tập quyền nằm trong tập quyền của người gọi.'),
-  branch_id: nullable(uuid('Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`.')),
+  branch_id: nullable(uuid('Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có `user.read`, `user.write` hoặc `role.write` (400).')),
   employee_id: nullable(uuid('Nhân viên gắn với tài khoản. Bắt buộc khi vai trò có phạm vi `own`.')),
 }
 const USER_SCHEMA = object({
@@ -333,36 +334,63 @@ const flows = {
 
 // ---- Auth ----
 
+const REFRESH_COOKIE = '__Host-hr_refresh'
 const TOKENS = object({
-  access_token: str('JWT, gửi trong header Authorization: Bearer.'),
-  refresh_token: str('Dùng được đúng một lần.'),
-  access_token_expires_at: instant(), refresh_token_expires_at: instant(),
+  access_token: str('JWT, gửi trong header Authorization: Bearer. FE giữ trong bộ nhớ, không ghi vào localStorage.'),
+  access_token_expires_at: instant(),
+  refresh_token_expires_at: instant('Hạn của refresh token, nằm trong cookie `__Host-hr_refresh` chứ không trong body.'),
 })
+const cookieHeader = (description) => ({ 'Set-Cookie': { description, schema: str('', { example: `${REFRESH_COOKIE}=…; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict` }) } })
+/** 200 of every call that starts or renews a session: the access token in the body, the refresh token in an httpOnly cookie. */
+const signedIn = {
+  ...envelope(200, ref('AccessToken')),
+  headers: {
+    ...cookieHeader('Refresh token mới, HttpOnly: JavaScript của trang không đọc được. Dùng được đúng một lần.'),
+    'Cache-Control': { description: 'Luôn là `no-store`.', schema: str('', { example: 'no-store' }) },
+  },
+}
 const authOp = (summary, extra) => ({ tags: ['Đăng nhập'], 'x-apidog-folder': 'Đăng nhập', summary, ...extra })
 const auth = {
   file: 'auth', title: 'Đăng nhập',
   schemas: {
-    TokenPair: TOKENS, User: USER_SCHEMA,
-    Me: { allOf: [ref('User'), object({ scope: oneOf(SCOPES, 'Phạm vi dữ liệu đang áp cho tài khoản: của vai trò, thu hẹp về `branch` nếu tài khoản có gán chi nhánh.'), permissions: { type: 'array', items: str('', { example: 'employee.read' }), description: 'Quyền của vai trò; vai trò hệ thống có mọi quyền.' } })] },
+    AccessToken: TOKENS, User: USER_SCHEMA,
+    OtpChallenge: object({ challenge_id: uuid('Gửi kèm mã ở POST /auth/login/otp.'), expires_at: instant('Mã hết hạn lúc này (EMAIL_OTP_TTL sau khi gửi).') }),
+    Me: { allOf: [ref('User'), object({ scope: oneOf(SCOPES, 'Phạm vi dữ liệu đang áp cho tài khoản: của vai trò, thu hẹp về `branch` nếu tài khoản có gán chi nhánh.'), permissions: { type: 'array', items: str('', { example: 'employee.read' }), description: 'Quyền của vai trò; vai trò hệ thống có mọi quyền. Tài khoản có `scope` khác `all` không có `user.read`, `user.write`, `role.write`, kể cả khi vai trò có.' } })] },
   },
   paths: {
     '/auth/login': {
       post: authOp('Đăng nhập', {
-        operationId: 'login', security: [], description: 'Lỗi không cho biết email không tồn tại hay sai mật khẩu. Sai quá số lần cho phép thì email đó bị từ chối 429 một thời gian.',
+        operationId: 'login', security: [],
+        description: 'Vai trò không cần mã: 200 với access token và cookie refresh. Vai trò có `requires_otp`: 202, không token, không cookie; mã 6 chữ số được gửi tới email của tài khoản, gửi tiếp ở POST /auth/login/otp. Lỗi không cho biết email không tồn tại hay sai mật khẩu. Sai mật khẩu hoặc sai mã quá số lần cho phép thì cặp email + IP đó bị từ chối 429 một thời gian.',
         requestBody: json(object({ email: str('', { format: 'email', example: 'admin@example.com' }), password: str('', { format: 'password' }) })),
-        responses: { 200: envelope(200, ref('TokenPair')), ...failure(400, 401, 429) },
+        responses: {
+          200: signedIn,
+          202: { ...envelope(202, ref('OtpChallenge')), description: 'Đúng mật khẩu; vai trò cần mã gửi qua email.' },
+          ...failure(400, 401, 429),
+          503: { ...failure(503)[503], description: 'Vai trò cần mã nhưng máy chủ chưa cấu hình gửi thư (SMTP_HOST), hoặc máy chủ thư từ chối.' },
+        },
+      }),
+    },
+    '/auth/login/otp': {
+      post: authOp('Nhập mã đăng nhập', {
+        operationId: 'loginOtp', security: [],
+        description: 'Bước hai của vai trò có `requires_otp`. Mã dùng một lần, hết hạn sau EMAIL_OTP_TTL. Sai mã, mã hết hạn hay đã dùng đều trả 401 như nhau; sai quá MAX_LOGIN_FAILURES lần thì mã bị huỷ và phải đăng nhập lại. Mỗi lần sai mã được đếm như một lần sai mật khẩu.',
+        requestBody: json(object({ challenge_id: uuid('Từ kết quả 202 của POST /auth/login.'), code: str('Đúng 6 chữ số trong email.', { pattern: '^[0-9]{6}$', example: '012345' }) })),
+        responses: { 200: signedIn, ...failure(400, 401, 429) },
       }),
     },
     '/auth/refresh': {
       post: authOp('Làm mới token', {
-        operationId: 'refreshToken', security: [], description: 'Trả cặp token mới; cặp cũ hết hiệu lực ngay. Gửi lại một refresh token đã dùng thì cả phiên bị xoá.',
-        requestBody: json(object({ refresh_token: str() })), responses: { 200: envelope(200, ref('TokenPair')), ...failure(400, 401, 429) },
+        operationId: 'refreshToken', security: [],
+        description: 'Không có body: trình duyệt tự gửi cookie `__Host-hr_refresh`. Trả access token mới và đặt cookie mới; token cũ hết hiệu lực ngay. Gửi lại một refresh token đã dùng thì cả phiên bị xoá. Thiếu cookie hoặc bị từ chối: 401 và cookie bị xoá (`Max-Age=0`). FE gọi endpoint này cả khi mở trang, để lấy lại access token.',
+        parameters: [{ name: REFRESH_COOKIE, in: 'cookie', required: true, schema: str(), description: 'Refresh token do server đặt; trình duyệt tự gửi.' }],
+        responses: { 200: signedIn, ...failure(401, 429) },
       }),
     },
     '/auth/logout': {
       post: authOp('Đăng xuất', {
-        operationId: 'logout', description: 'Kết thúc phiên của thiết bị đang gọi; các thiết bị khác không bị ảnh hưởng.',
-        responses: { 200: envelope(200, { nullable: true, description: 'Không có dữ liệu.' }), ...failure(401, 429) },
+        operationId: 'logout', description: 'Kết thúc phiên của thiết bị đang gọi và xoá cookie refresh; các thiết bị khác không bị ảnh hưởng.',
+        responses: { 200: { ...envelope(200, { nullable: true, description: 'Không có dữ liệu.' }), headers: cookieHeader('Xoá cookie: `Max-Age=0`.') }, ...failure(401, 429) },
       }),
     },
     '/auth/me': {

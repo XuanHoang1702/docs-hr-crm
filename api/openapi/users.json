@@ -248,7 +248,7 @@
                   },
                   "branch_id": {
                     "type": "string",
-                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`.",
+                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có `user.read`, `user.write` hoặc `role.write` (400).",
                     "format": "uuid",
                     "nullable": true
                   },
@@ -576,7 +576,7 @@
                   },
                   "branch_id": {
                     "type": "string",
-                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`.",
+                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có `user.read`, `user.write` hoặc `role.write` (400).",
                     "format": "uuid",
                     "nullable": true
                   },

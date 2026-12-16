@@ -35,7 +35,7 @@ Tài liệu được suy ra từ hai nguồn:
 | `GET /health` | Đã có |
 | CRUD cho 11 bảng người dùng quản lý: `branches`, `departments`, `positions`, `employees`, `users`, `roles`, `devices`, `device_user_mappings`, `holidays`, `approval_flows`, `attendance_periods` | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có), [Organization](organization.md) đến [Request](requests.md)). Mỗi thao tác ghi tạo một dòng `audit_logs` |
 | Phân trang và tìm kiếm gần đúng dùng chung cho mọi danh sách | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có)) |
-| Đăng nhập: `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` | Đã có (xem [Đăng nhập](auth.md)). Phiên đăng nhập lưu trong Redis |
+| Đăng nhập: `/auth/login`, `/auth/login/otp`, `/auth/refresh`, `/auth/logout`, `/auth/me` | Đã có (xem [Đăng nhập](auth.md#đăng-nhập)). Phiên lưu trong Redis; refresh token nằm trong cookie HttpOnly; vai trò có `requires_otp` đăng nhập thêm bằng mã gửi qua email |
 | Vai trò và quyền | Đã có (xem [Xác thực và phân quyền](auth.md#xác-thực-và-phân-quyền)): vai trò do người dùng quản lý ở `/roles`, mỗi endpoint kiểm tra quyền `<tài nguyên>.read` / `.write` của vai trò |
 | Phạm vi dữ liệu theo chi nhánh | Đã có cho `/employees`; các endpoint dữ liệu nhân viên còn lại áp khi được làm |
 | Xem nhật ký thao tác (`GET /audit-logs`) | Đã có (xem [Nhật ký thao tác](auth.md#nhật-ký-thao-tác)); mỗi dòng ghi người ra lệnh và cách thực hiện (`via`: tự thao tác hay qua trợ lý AI) |
@@ -52,9 +52,10 @@ Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Cột "Ai" g
 
 | Method | Đường dẫn | Ai | Việc | Trạng thái |
 |---|---|---|---|---|
-| POST | `/auth/login` | công khai | Đăng nhập, nhận cặp token | Đã có |
-| POST | `/auth/refresh` | công khai | Đổi refresh token lấy cặp token mới | Đã có |
-| POST | `/auth/logout` | đã đăng nhập | Kết thúc phiên của thiết bị đang gọi | Đã có |
+| POST | `/auth/login` | công khai | Đăng nhập: 200 nhận access token và cookie refresh, hoặc 202 khi vai trò cần mã gửi qua email | Đã có |
+| POST | `/auth/login/otp` | công khai | Bước hai: nhập mã 6 chữ số từ email, nhận access token và cookie refresh | Đã có |
+| POST | `/auth/refresh` | công khai | Đổi cookie refresh lấy access token mới và cookie mới; không có body | Đã có |
+| POST | `/auth/logout` | đã đăng nhập | Kết thúc phiên của thiết bị đang gọi, xoá cookie | Đã có |
 | GET | `/auth/me` | đã đăng nhập | Tài khoản đang dùng, kèm phạm vi và danh sách quyền | Đã có |
 | CRUD | `/roles` | AD (HR chỉ xem) | Vai trò, quyền và phạm vi dữ liệu của vai trò; xoá mềm | Đã có |
 | GET | `/permissions` | AD, HR | Danh mục quyền, chỉ đọc | Đã có |

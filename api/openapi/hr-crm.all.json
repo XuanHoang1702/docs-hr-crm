@@ -74,7 +74,7 @@
         "summary": "Đăng nhập",
         "operationId": "login",
         "security": [],
-        "description": "Lỗi không cho biết email không tồn tại hay sai mật khẩu. Sai quá số lần cho phép thì email đó bị từ chối 429 một thời gian.",
+        "description": "Vai trò không cần mã: 200 với access token và cookie refresh. Vai trò có `requires_otp`: 202, không token, không cookie; mã 6 chữ số được gửi tới email của tài khoản, gửi tiếp ở POST /auth/login/otp. Lỗi không cho biết email không tồn tại hay sai mật khẩu. Sai mật khẩu hoặc sai mã quá số lần cho phép thì cặp email + IP đó bị từ chối 429 một thời gian.",
         "requestBody": {
           "required": true,
           "content": {
@@ -121,7 +121,7 @@
                       "example": 200
                     },
                     "data": {
-                      "$ref": "#/components/schemas/TokenPair"
+                      "$ref": "#/components/schemas/AccessToken"
                     }
                   },
                   "required": [
@@ -130,6 +130,208 @@
                     "data"
                   ],
                   "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "Refresh token mới, HttpOnly: JavaScript của trang không đọc được. Dùng được đúng một lần.",
+                "schema": {
+                  "type": "string",
+                  "example": "__Host-hr_refresh=…; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict"
+                }
+              },
+              "Cache-Control": {
+                "description": "Luôn là `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Đúng mật khẩu; vai trò cần mã gửi qua email.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 202
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OtpChallenge"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Vai trò cần mã nhưng máy chủ chưa cấu hình gửi thư (SMTP_HOST), hoặc máy chủ thư từ chối.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 503,
+                  "code": "COMMON_SERVICE_UNAVAILABLE",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login/otp": {
+      "post": {
+        "tags": [
+          "Đăng nhập"
+        ],
+        "x-apidog-folder": "Đăng nhập",
+        "summary": "Nhập mã đăng nhập",
+        "operationId": "loginOtp",
+        "security": [],
+        "description": "Bước hai của vai trò có `requires_otp`. Mã dùng một lần, hết hạn sau EMAIL_OTP_TTL. Sai mã, mã hết hạn hay đã dùng đều trả 401 như nhau; sai quá MAX_LOGIN_FAILURES lần thì mã bị huỷ và phải đăng nhập lại. Mỗi lần sai mã được đếm như một lần sai mật khẩu.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challenge_id": {
+                    "type": "string",
+                    "description": "Từ kết quả 202 của POST /auth/login.",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "Đúng 6 chữ số trong email.",
+                    "pattern": "^[0-9]{6}$",
+                    "example": "012345"
+                  }
+                },
+                "required": [
+                  "challenge_id",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AccessToken"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "Refresh token mới, HttpOnly: JavaScript của trang không đọc được. Dùng được đúng một lần.",
+                "schema": {
+                  "type": "string",
+                  "example": "__Host-hr_refresh=…; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict"
+                }
+              },
+              "Cache-Control": {
+                "description": "Luôn là `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
                 }
               }
             }
@@ -194,26 +396,18 @@
         "summary": "Làm mới token",
         "operationId": "refreshToken",
         "security": [],
-        "description": "Trả cặp token mới; cặp cũ hết hiệu lực ngay. Gửi lại một refresh token đã dùng thì cả phiên bị xoá.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "refresh_token": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "refresh_token"
-                ],
-                "additionalProperties": false
-              }
-            }
+        "description": "Không có body: trình duyệt tự gửi cookie `__Host-hr_refresh`. Trả access token mới và đặt cookie mới; token cũ hết hiệu lực ngay. Gửi lại một refresh token đã dùng thì cả phiên bị xoá. Thiếu cookie hoặc bị từ chối: 401 và cookie bị xoá (`Max-Age=0`). FE gọi endpoint này cả khi mở trang, để lấy lại access token.",
+        "parameters": [
+          {
+            "name": "__Host-hr_refresh",
+            "in": "cookie",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Refresh token do server đặt; trình duyệt tự gửi."
           }
-        },
+        ],
         "responses": {
           "200": {
             "description": "Thành công.",
@@ -234,7 +428,7 @@
                       "example": 200
                     },
                     "data": {
-                      "$ref": "#/components/schemas/TokenPair"
+                      "$ref": "#/components/schemas/AccessToken"
                     }
                   },
                   "required": [
@@ -245,20 +439,20 @@
                   "additionalProperties": false
                 }
               }
-            }
-          },
-          "400": {
-            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
-            "content": {
-              "application/json": {
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "Refresh token mới, HttpOnly: JavaScript của trang không đọc được. Dùng được đúng một lần.",
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "success": false,
-                  "status": 400,
-                  "code": "COMMON_BAD_REQUEST",
-                  "message": "…"
+                  "type": "string",
+                  "example": "__Host-hr_refresh=…; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict"
+                }
+              },
+              "Cache-Control": {
+                "description": "Luôn là `no-store`.",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
                 }
               }
             }
@@ -306,7 +500,7 @@
         "x-apidog-folder": "Đăng nhập",
         "summary": "Đăng xuất",
         "operationId": "logout",
-        "description": "Kết thúc phiên của thiết bị đang gọi; các thiết bị khác không bị ảnh hưởng.",
+        "description": "Kết thúc phiên của thiết bị đang gọi và xoá cookie refresh; các thiết bị khác không bị ảnh hưởng.",
         "responses": {
           "200": {
             "description": "Thành công.",
@@ -337,6 +531,15 @@
                     "data"
                   ],
                   "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "Xoá cookie: `Max-Age=0`.",
+                "schema": {
+                  "type": "string",
+                  "example": "__Host-hr_refresh=…; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict"
                 }
               }
             }
@@ -5749,7 +5952,7 @@
                   },
                   "branch_id": {
                     "type": "string",
-                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`.",
+                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có `user.read`, `user.write` hoặc `role.write` (400).",
                     "format": "uuid",
                     "nullable": true
                   },
@@ -6077,7 +6280,7 @@
                   },
                   "branch_id": {
                     "type": "string",
-                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`.",
+                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có `user.read`, `user.write` hoặc `role.write` (400).",
                     "format": "uuid",
                     "nullable": true
                   },
@@ -6675,7 +6878,7 @@
                   },
                   "scope": {
                     "type": "string",
-                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh.",
+                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
                     "enum": [
                       "own",
                       "branch",
@@ -6689,6 +6892,10 @@
                       "example": "employee.read"
                     },
                     "description": "Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên."
+                  },
+                  "requires_otp": {
+                    "type": "boolean",
+                    "description": "Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`."
                   }
                 },
                 "required": [
@@ -7001,7 +7208,7 @@
                   },
                   "scope": {
                     "type": "string",
-                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh.",
+                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
                     "enum": [
                       "own",
                       "branch",
@@ -7015,6 +7222,10 @@
                       "example": "employee.read"
                     },
                     "description": "Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên."
+                  },
+                  "requires_otp": {
+                    "type": "boolean",
+                    "description": "Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`."
                   }
                 },
                 "description": "Chỉ gửi trường cần đổi. Trường được phép trống thì gửi null để xoá giá trị."
@@ -10262,16 +10473,12 @@
         ],
         "additionalProperties": false
       },
-      "TokenPair": {
+      "AccessToken": {
         "type": "object",
         "properties": {
           "access_token": {
             "type": "string",
-            "description": "JWT, gửi trong header Authorization: Bearer."
-          },
-          "refresh_token": {
-            "type": "string",
-            "description": "Dùng được đúng một lần."
+            "description": "JWT, gửi trong header Authorization: Bearer. FE giữ trong bộ nhớ, không ghi vào localStorage."
           },
           "access_token_expires_at": {
             "type": "string",
@@ -10280,13 +10487,13 @@
           },
           "refresh_token_expires_at": {
             "type": "string",
+            "description": "Hạn của refresh token, nằm trong cookie `__Host-hr_refresh` chứ không trong body.",
             "format": "date-time",
             "example": "2026-12-07T06:50:31.519896Z"
           }
         },
         "required": [
           "access_token",
-          "refresh_token",
           "access_token_expires_at",
           "refresh_token_expires_at"
         ],
@@ -10360,6 +10567,27 @@
         ],
         "additionalProperties": false
       },
+      "OtpChallenge": {
+        "type": "object",
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "description": "Gửi kèm mã ở POST /auth/login/otp.",
+            "format": "uuid"
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "Mã hết hạn lúc này (EMAIL_OTP_TTL sau khi gửi).",
+            "format": "date-time",
+            "example": "2026-12-07T06:50:31.519896Z"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
       "Me": {
         "allOf": [
           {
@@ -10383,7 +10611,7 @@
                   "type": "string",
                   "example": "employee.read"
                 },
-                "description": "Quyền của vai trò; vai trò hệ thống có mọi quyền."
+                "description": "Quyền của vai trò; vai trò hệ thống có mọi quyền. Tài khoản có `scope` khác `all` không có `user.read`, `user.write`, `role.write`, kể cả khi vai trò có."
               }
             },
             "required": [
@@ -10876,7 +11104,7 @@
           },
           "scope": {
             "type": "string",
-            "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh.",
+            "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
             "enum": [
               "own",
               "branch",
@@ -10891,9 +11119,13 @@
             },
             "description": "Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên."
           },
+          "requires_otp": {
+            "type": "boolean",
+            "description": "Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`."
+          },
           "is_system": {
             "type": "boolean",
-            "description": "Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên và mô tả; không xoá được."
+            "description": "Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên, mô tả và `requires_otp`; không xoá được."
           }
         },
         "required": [
@@ -10903,6 +11135,7 @@
           "description",
           "scope",
           "permissions",
+          "requires_otp",
           "is_system"
         ],
         "additionalProperties": false
