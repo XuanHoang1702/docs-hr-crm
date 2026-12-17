@@ -16,6 +16,7 @@ Mỗi giai đoạn chạy được độc lập và có tiêu chí xong. Thứ t
 | 5. Tính công | Hàm tính thuần (không đụng database), `attendance_days`, tính lại | Bộ test cho hàm tính: đúng giờ, trễ, về sớm, thiếu lượt, ngày nghỉ, ngày lễ |
 | 6. Đơn và duyệt | `requests`, luồng duyệt, tính lại sau khi duyệt | Cấu hình bước duyệt (`approval_flows`): **đã xong**. Còn lại: tạo đơn, duyệt. Duyệt đơn quên chấm đổi trạng thái ngày công từ `missing_out` sang `normal` |
 | 7. Kỳ công và bảng công | `attendance_periods`, `timesheets`, chốt, mở lại, `audit_logs` | Tạo, sửa, xoá kỳ đang mở: **đã xong**. Còn lại: chốt, mở lại, bảng công, xem nhật ký. Sau khi chốt, tính lại bị từ chối với `PERIOD_CLOSED`; mở lại ghi lý do vào nhật ký |
+| 8. Điều phối nhân viên | Team, Team Lead, số người tối thiểu, lịch tuần, yêu cầu hỗ trợ giữa chi nhánh, đơn đi trễ/về sớm, thông báo Zalo. Đặc tả: [dispatch.md](../domain%20driven-desgin/dispatch.md), kế hoạch: [dispatch-plan.md](../domain%20driven-desgin/dispatch-plan.md) | Theo từng giai đoạn trong kế hoạch |
 
 Giai đoạn 5 là lõi và rủi ro nhất. Hàm tính nên nhận đầu vào (giờ làm việc của chi nhánh, lượt chấm, điều chỉnh, ngày lễ) và trả ngày công, không gọi database, để test được bằng dữ liệu viết tay.
 
