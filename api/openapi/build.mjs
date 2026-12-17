@@ -239,12 +239,11 @@ const roleFields = {
   description: nullable(text('')),
   scope: oneOf(SCOPES, 'Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).'),
   permissions: PERMISSIONS,
-  requires_otp: { type: 'boolean', description: 'Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`.' },
 }
 const roles = {
   file: 'roles', title: 'Vai trò và quyền',
   schemas: {
-    Role: object({ id: uuid(), ...roleFields, is_system: { type: 'boolean', description: 'Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên, mô tả và `requires_otp`; không xoá được.' } }),
+    Role: object({ id: uuid(), ...roleFields, is_system: { type: 'boolean', description: 'Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên và mô tả; không xoá được.' } }),
     PermissionGroup: object({ group: oneOf(['organization', 'attendance', 'request', 'access']), permissions: { type: 'array', items: str('', { example: 'employee.read' }) } }),
   },
   paths: {
@@ -354,28 +353,14 @@ const auth = {
   file: 'auth', title: 'Đăng nhập',
   schemas: {
     AccessToken: TOKENS, User: USER_SCHEMA,
-    OtpChallenge: object({ challenge_id: uuid('Gửi kèm mã ở POST /auth/login/otp.'), expires_at: instant('Mã hết hạn lúc này (EMAIL_OTP_TTL sau khi gửi).') }),
     Me: { allOf: [ref('User'), object({ scope: oneOf(SCOPES, 'Phạm vi dữ liệu đang áp cho tài khoản: của vai trò, thu hẹp về `branch` nếu tài khoản có gán chi nhánh.'), permissions: { type: 'array', items: str('', { example: 'employee.read' }), description: 'Quyền của vai trò; vai trò hệ thống có mọi quyền. Tài khoản có `scope` khác `all` không có `user.read`, `user.write`, `role.write`, kể cả khi vai trò có.' } })] },
   },
   paths: {
     '/auth/login': {
       post: authOp('Đăng nhập', {
         operationId: 'login', security: [],
-        description: 'Vai trò không cần mã: 200 với access token và cookie refresh. Vai trò có `requires_otp`: 202, không token, không cookie; mã 6 chữ số được gửi tới email của tài khoản, gửi tiếp ở POST /auth/login/otp. Lỗi không cho biết email không tồn tại hay sai mật khẩu. Sai mật khẩu hoặc sai mã quá số lần cho phép thì cặp email + IP đó bị từ chối 429 một thời gian.',
+        description: '200 với access token và cookie refresh. Lỗi không cho biết email không tồn tại hay sai mật khẩu. Sai mật khẩu quá số lần cho phép (MAX_LOGIN_FAILURES) thì cặp email + IP đó bị từ chối 429 một thời gian.',
         requestBody: json(object({ email: str('', { format: 'email', example: 'admin@example.com' }), password: str('', { format: 'password' }) })),
-        responses: {
-          200: signedIn,
-          202: { ...envelope(202, ref('OtpChallenge')), description: 'Đúng mật khẩu; vai trò cần mã gửi qua email.' },
-          ...failure(400, 401, 429),
-          503: { ...failure(503)[503], description: 'Vai trò cần mã nhưng máy chủ chưa cấu hình gửi thư (SMTP_HOST), hoặc máy chủ thư từ chối.' },
-        },
-      }),
-    },
-    '/auth/login/otp': {
-      post: authOp('Nhập mã đăng nhập', {
-        operationId: 'loginOtp', security: [],
-        description: 'Bước hai của vai trò có `requires_otp`. Mã dùng một lần, hết hạn sau EMAIL_OTP_TTL. Sai mã, mã hết hạn hay đã dùng đều trả 401 như nhau; sai quá MAX_LOGIN_FAILURES lần thì mã bị huỷ và phải đăng nhập lại. Mỗi lần sai mã được đếm như một lần sai mật khẩu.',
-        requestBody: json(object({ challenge_id: uuid('Từ kết quả 202 của POST /auth/login.'), code: str('Đúng 6 chữ số trong email.', { pattern: '^[0-9]{6}$', example: '012345' }) })),
         responses: { 200: signedIn, ...failure(400, 401, 429) },
       }),
     },

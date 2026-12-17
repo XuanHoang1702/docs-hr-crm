@@ -332,10 +332,6 @@
                       "example": "employee.read"
                     },
                     "description": "Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên."
-                  },
-                  "requires_otp": {
-                    "type": "boolean",
-                    "description": "Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`."
                   }
                 },
                 "required": [
@@ -662,10 +658,6 @@
                       "example": "employee.read"
                     },
                     "description": "Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên."
-                  },
-                  "requires_otp": {
-                    "type": "boolean",
-                    "description": "Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`."
                   }
                 },
                 "description": "Chỉ gửi trường cần đổi. Trường được phép trống thì gửi null để xoá giá trị."
@@ -1089,13 +1081,9 @@
             },
             "description": "Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên."
           },
-          "requires_otp": {
-            "type": "boolean",
-            "description": "Đăng nhập cần thêm mã 6 chữ số gửi tới email của tài khoản (POST /auth/login trả 202). Bỏ trống khi tạo là `false`."
-          },
           "is_system": {
             "type": "boolean",
-            "description": "Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên, mô tả và `requires_otp`; không xoá được."
+            "description": "Vai trò hệ thống (admin): luôn có mọi quyền; chỉ đổi được tên và mô tả; không xoá được."
           }
         },
         "required": [
@@ -1105,7 +1093,6 @@
           "description",
           "scope",
           "permissions",
-          "requires_otp",
           "is_system"
         ],
         "additionalProperties": false

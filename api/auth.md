@@ -9,20 +9,19 @@ Cột "Ai" ghi bốn vai trò có sẵn: NV = `employee`, QL = `branch_manager`,
 | Method | Đường dẫn | Ai | Ý nghĩa |
 |---|---|---|---|
 | GET | `/audit-logs`, `/audit-logs/:id` | `audit_log.read` (HR, AD) | **Đã có.** Nhật ký thao tác, mới nhất trước, chỉ đọc. Lọc `?entity=&entity_id=&actor_id=&via=&from=&to=`, phân trang như mọi danh sách. Xem [Nhật ký thao tác](#nhật-ký-thao-tác) |
-| POST | `/auth/login` | công khai | **Đã có.** Gửi `email`, `password`. Vai trò không cần mã: 200, access token và cookie refresh. Vai trò có `requires_otp`: 202 kèm `challenge_id`, mã 6 chữ số gửi tới email của tài khoản. Xem [Đăng nhập](#đăng-nhập) |
-| POST | `/auth/login/otp` | công khai | **Đã có.** Gửi `challenge_id`, `code`; đúng mã thì 200 như `/auth/login` |
+| POST | `/auth/login` | công khai | **Đã có.** Gửi `email`, `password`; đúng thì 200, access token và cookie refresh. Xem [Đăng nhập](#đăng-nhập) |
 | POST | `/auth/refresh` | công khai | **Đã có.** Không có body: server đọc refresh token từ cookie `__Host-hr_refresh`, trả access token mới và đặt cookie mới; token cũ hết hiệu lực ngay |
 | POST | `/auth/logout` | đã đăng nhập | **Đã có.** Kết thúc phiên của thiết bị đang gọi và xoá cookie; các thiết bị khác không bị ảnh hưởng |
 | GET | `/auth/me` | đã đăng nhập | **Đã có.** Tài khoản, vai trò, nhân viên gắn kèm, chi nhánh được xem, phạm vi dữ liệu và danh sách quyền |
 | GET | `/permissions` | `role.read` | **Đã có.** Danh mục quyền, chia nhóm; do code định nghĩa, chỉ đọc |
-| CRUD | `/roles` | `role.read` / `role.write` | **Đã có.** Vai trò: `code`, `name`, `description`, `scope`, `permissions`, `requires_otp` (đăng nhập cần thêm mã gửi qua email; bỏ trống khi tạo là `false`). Lọc `?scope=`, `?q=` |
+| CRUD | `/roles` | `role.read` / `role.write` | **Đã có.** Vai trò: `code`, `name`, `description`, `scope`, `permissions`. Lọc `?scope=`, `?q=` |
 | POST | `/auth/change-password` | đã đăng nhập | Đề xuất |
 
-Mọi endpoint trừ `/auth/login`, `/auth/login/otp` và `/auth/refresh` yêu cầu header `Authorization: Bearer <access_token>`.
+Mọi endpoint trừ `/auth/login` và `/auth/refresh` yêu cầu header `Authorization: Bearer <access_token>`.
 
 ### Đăng nhập
 
-Kết quả 200 của `/auth/login`, `/auth/login/otp` và `/auth/refresh`:
+Kết quả 200 của `/auth/login` và `/auth/refresh`:
 
 ```json
 {
@@ -44,27 +43,11 @@ Cache-Control: no-store
 - `/auth/refresh` thiếu cookie hoặc bị từ chối trả 401 và xoá cookie (`Max-Age=0`). `/auth/logout` cũng xoá cookie.
 - Cookie `Secure` vẫn chạy trên `http://localhost` ở Chrome, Edge, Firefox khi phát triển; Safari có thể không nhận, nên dùng trình duyệt khác để chạy thử.
 
-**Mã đăng nhập qua email.** Vai trò có `requires_otp: true` (migration bật cho `admin` và `hr`) đăng nhập hai bước:
-
-1. `POST /auth/login` đúng mật khẩu trả **202**, không có token, không có cookie:
-
-   ```json
-   { "challenge_id": "<uuid>", "expires_at": "2026-12-07T09:50:00Z" }
-   ```
-
-   Mã 6 chữ số được gửi tới email của tài khoản.
-2. `POST /auth/login/otp` với `{ "challenge_id": "<uuid>", "code": "012345" }`: đúng mã thì 200 như trên.
-
 | Trường hợp | Kết quả |
 |---|---|
-| `code` không đúng 6 chữ số | 400 |
-| Sai mã, mã hết hạn (`EMAIL_OTP_TTL`), mã đã dùng, `challenge_id` không có | 401, không nói rõ trường hợp nào |
-| Sai mã quá `MAX_LOGIN_FAILURES` lần | Mã bị huỷ: phải đăng nhập lại bằng mật khẩu để nhận mã mới |
-| Chưa cấu hình gửi thư (`SMTP_HOST`) mà vai trò cần mã | `/auth/login` trả 503 `COMMON_SERVICE_UNAVAILABLE` |
-| Tài khoản bị khoá hay bị xoá trong lúc chờ mã | 401 |
-| Email này, từ IP này, đã sai mật khẩu hoặc sai mã `MAX_LOGIN_FAILURES` lần | 429 |
-
-Mỗi lần sai mã cũng được đếm như một lần sai mật khẩu (xem giới hạn bên dưới). Server chỉ giữ mã băm của mã trong Redis, kèm `challenge_id`.
+| Thiếu `email` hoặc `password` | 400 |
+| Sai email, sai mật khẩu, tài khoản bị khoá | 401, không nói rõ phần nào sai |
+| Email này, từ IP này, đã sai mật khẩu `MAX_LOGIN_FAILURES` lần | 429 |
 
 Kết quả của `/auth/me`:
 
@@ -88,16 +71,16 @@ Cách token được quản lý để một token bị lộ không dùng đượ
 - **Mỗi request, server đọc lại tài khoản cùng vai trò của nó**: tài khoản bị khoá bị từ chối 401 ngay; đổi vai trò của tài khoản, hay đổi quyền của vai trò, có hiệu lực ngay ở request kế tiếp, không cần đăng nhập lại.
 - **Admin đặt lại mật khẩu hoặc khoá một tài khoản** thì mọi phiên của tài khoản đó, trên mọi thiết bị, bị xoá.
 - **Redis chỉ giữ mã băm của refresh token**, không giữ token gốc. Redis mất dữ liệu thì mọi người phải đăng nhập lại, không token cũ nào sống lại.
-- **Sai mật khẩu hoặc sai mã đăng nhập `MAX_LOGIN_FAILURES` lần** trong `LOGIN_FAILURE_WINDOW_SECS` giây thì cặp email + IP đó bị từ chối với 429 cho tới khi hết thời gian. Đếm theo cả IP nên người ở nơi khác không khoá được tài khoản của bạn bằng cách cố tình gõ sai; cùng một IP thì vẫn bị chặn. Đăng nhập thành công xoá bộ đếm.
+- **Sai mật khẩu `MAX_LOGIN_FAILURES` lần** trong `LOGIN_FAILURE_WINDOW_SECS` giây thì cặp email + IP đó bị từ chối với 429 cho tới khi hết thời gian. Đếm theo cả IP nên người ở nơi khác không khoá được tài khoản của bạn bằng cách cố tình gõ sai; cùng một IP thì vẫn bị chặn. Đăng nhập thành công xoá bộ đếm.
 
-Thời hạn và giới hạn đặt trong `hr_crm_be/.env`: `ACCESS_TTL_SECS` (hiện 900 = 15 phút), `REFRESH_TTL_SECS` (604800 = 7 ngày), `MAX_LOGIN_FAILURES` (5), `LOGIN_FAILURE_WINDOW_SECS` (900 = 15 phút), `EMAIL_OTP_TTL` (`5m`, tối đa `1h`); `MAX_LOGIN_FAILURES` cũng là số lần sai cho phép với một mã. Máy chủ gửi thư: `SMTP_HOST`, `SMTP_PORT` (465 là TLS ngay từ đầu, cổng khác bắt buộc STARTTLS), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`.
+Thời hạn và giới hạn đặt trong `hr_crm_be/.env`: `ACCESS_TTL_SECS` (hiện 900 = 15 phút), `REFRESH_TTL_SECS` (604800 = 7 ngày), `MAX_LOGIN_FAILURES` (5), `LOGIN_FAILURE_WINDOW_SECS` (900 = 15 phút).
 
 Giới hạn số request (rate limit), đếm theo địa chỉ IP của client trong Redis:
 
 | Phạm vi | Biến trong `.env` | Hiện tại |
 |---|---|---|
 | Mọi endpoint dưới `/api/v1` cộng lại | `RATE_LIMIT_MAX_REQUESTS` | 300 request mỗi 60 giây |
-| Riêng `/auth/login`, `/auth/login/otp` và `/auth/refresh`, đếm riêng | `RATE_LIMIT_AUTH_MAX_REQUESTS` | 20 request mỗi 60 giây |
+| Riêng `/auth/login` và `/auth/refresh`, đếm riêng | `RATE_LIMIT_AUTH_MAX_REQUESTS` | 20 request mỗi 60 giây |
 | Độ dài khoảng đếm | `RATE_LIMIT_WINDOW_SECS` | 60 giây |
 
 Vượt giới hạn thì trả 429 trước cả bước kiểm tra token. `/health` không bị giới hạn. Cả một văn phòng dùng chung một đường mạng được tính là một IP, nên các con số trên cần đủ rộng cho số người dùng cùng lúc.
@@ -148,7 +131,7 @@ Migration tạo bốn vai trò. Ba vai trò sau sửa, xoá được qua `/roles
 
 | Vai trò | `scope` | Quyền mặc định |
 |---|---|---|
-| `admin` | `all` | **Vai trò hệ thống** (`is_system`): luôn có mọi quyền, kể cả quyền thêm vào code sau này. Chỉ đổi được tên, mô tả và `requires_otp`; không xoá được |
+| `admin` | `all` | **Vai trò hệ thống** (`is_system`): luôn có mọi quyền, kể cả quyền thêm vào code sau này. Chỉ đổi được tên và mô tả; không xoá được |
 | `hr` | `all` | Xem và ghi: chi nhánh, phòng ban, chức danh, nhân viên, máy, ngày lễ, kỳ công, luồng duyệt. Thêm `period.close`, `punch.*`, `attendance.read`, `attendance.recalculate`, `timesheet.read`, `timesheet.generate`, `request.*`, `role.read`, `audit_log.read` |
 | `branch_manager` | `branch` | `employee.read`, `period.read`, `punch.read`, `attendance.read`, `attendance.confirm`, `timesheet.read`, `timesheet.confirm`, `request.read`, `request.create`, `request.approve` |
 | `employee` | `own` | `period.read`, `punch.read`, `attendance.read`, `timesheet.read`, `request.read`, `request.create` |
