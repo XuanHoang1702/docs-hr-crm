@@ -856,6 +856,30 @@
         ],
         "additionalProperties": false
       },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nguyễn Thị Mai Anh"
+          },
+          "email": {
+            "type": "string",
+            "example": "maianh@example.com"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "Bản rút gọn của một tài khoản mà bản ghi khác trỏ tới."
+      },
       "Pagination": {
         "type": "object",
         "properties": {

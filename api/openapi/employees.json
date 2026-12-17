@@ -67,6 +67,16 @@
             "description": "Lọc theo chức danh."
           },
           {
+            "name": "team_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Lọc theo nhóm. Tài khoản phạm vi `team` lọc nhóm khác trả 403."
+          },
+          {
             "name": "hired_from",
             "in": "query",
             "required": false,
@@ -246,7 +256,7 @@
         "x-apidog-folder": "Organization/Nhân viên",
         "summary": "Tạo nhân viên",
         "operationId": "createEmployee",
-        "description": "Quyền: `employee.read` để xem, `employee.write` để tạo, sửa, xoá. Tài khoản phạm vi `branch` chỉ tạo được trong chi nhánh của mình (403). Không gửi `code`: server tự sinh mã theo dạng `<mã phòng ban>-<6 số và chữ ngẫu nhiên>`, ví dụ `LE_TAN-3FA9C2`.",
+        "description": "Quyền: `employee.read` để xem, `employee.write` để tạo, sửa, xoá. Tài khoản phạm vi `branch` chỉ tạo được trong chi nhánh của mình, phạm vi `team` chỉ tạo được trong nhóm mình (gửi `team_id` là nhóm mình) (403). Không gửi `code`: server tự sinh mã theo dạng `<mã phòng ban>-<6 số và chữ ngẫu nhiên>`, ví dụ `LE_TAN-3FA9C2`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -282,6 +292,12 @@
                   "position_id": {
                     "type": "string",
                     "description": "Chức danh.",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "team_id": {
+                    "type": "string",
+                    "description": "Nhóm: phải tồn tại, cùng phòng ban với nhân viên và phục vụ chi nhánh của nhân viên (400). Không vào được nhóm đã tạm ngừng; người đang ở sẵn thì ở lại được. PATCH gửi null để rời nhóm.",
                     "format": "uuid",
                     "nullable": true
                   },
@@ -562,7 +578,7 @@
         "x-apidog-folder": "Organization/Nhân viên",
         "summary": "Sửa nhân viên",
         "operationId": "updateEmployee",
-        "description": "Quyền: `employee.read` để xem, `employee.write` để tạo, sửa, xoá. Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`).",
+        "description": "Quyền: `employee.read` để xem, `employee.write` để tạo, sửa, xoá. Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`). Đổi `department_id` hay `branch_id` mà nhóm hiện tại không còn khớp trả 400: gửi kèm `team_id` mới, hoặc null. Tài khoản phạm vi `team` không đưa người ra khỏi nhóm mình (403).",
         "parameters": [
           {
             "name": "id",
@@ -618,6 +634,12 @@
                   "position_id": {
                     "type": "string",
                     "description": "Chức danh.",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "team_id": {
+                    "type": "string",
+                    "description": "Nhóm: phải tồn tại, cùng phòng ban với nhân viên và phục vụ chi nhánh của nhân viên (400). Không vào được nhóm đã tạm ngừng; người đang ở sẵn thì ở lại được. PATCH gửi null để rời nhóm.",
                     "format": "uuid",
                     "nullable": true
                   },
@@ -983,6 +1005,30 @@
         ],
         "additionalProperties": false
       },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nguyễn Thị Mai Anh"
+          },
+          "email": {
+            "type": "string",
+            "example": "maianh@example.com"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "Bản rút gọn của một tài khoản mà bản ghi khác trỏ tới."
+      },
       "Pagination": {
         "type": "object",
         "properties": {
@@ -1079,6 +1125,15 @@
             "nullable": true,
             "description": "null khi chưa có chức danh."
           },
+          "team": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              }
+            ],
+            "nullable": true,
+            "description": "Nhóm của nhân viên; null khi chưa thuộc nhóm nào."
+          },
           "hired_on": {
             "type": "string",
             "format": "date",
@@ -1120,6 +1175,7 @@
           "branch",
           "department",
           "position",
+          "team",
           "hired_on",
           "terminated_on",
           "status",

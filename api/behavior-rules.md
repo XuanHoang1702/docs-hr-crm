@@ -12,7 +12,10 @@ Các bất biến lấy từ tài liệu DDD. Cột "Ai giữ" cho biết databa
 | Một mã trên máy chỉ ứng với một nhân viên tại một thời điểm | Database (`EXCLUDE`); API trả 409, đã thử |
 | Hai kỳ công không chồng ngày | Database (`EXCLUDE`); API trả 409, đã thử |
 | Chi nhánh: giờ ra sau giờ vào, có ít nhất một thứ làm việc, nghỉ trưa và phút cho phép nằm gọn trong ngày làm, múi giờ có thật | Service và database (`CHECK`), đã thử |
-| Không đóng chi nhánh còn nhân viên đang làm, máy đang bật hoặc tài khoản đang hoạt động; không đóng phòng ban còn nhân viên đang làm; không đưa nhân viên hay máy vào chi nhánh, phòng ban đã đóng | Service, đã thử |
+| Không đóng chi nhánh còn nhân viên đang làm, máy đang bật, tài khoản đang hoạt động, hoặc nhóm chưa xoá (kể cả nhóm đã tạm ngừng); không đóng phòng ban còn nhân viên đang làm hoặc còn nhóm; không đưa nhân viên hay máy vào chi nhánh, phòng ban đã đóng | Service, đã thử |
+| Nhóm thuộc một phòng ban và phục vụ ít nhất một chi nhánh; thành viên cùng phòng ban với nhóm và làm ở một chi nhánh nhóm phục vụ; không đóng, không xoá nhóm còn nhân viên chưa nghỉ việc hoặc còn trưởng nhóm | Service và database (`CHECK` trên `branch_ids`) |
+| Mỗi nhóm nhiều nhất một trưởng nhóm; chỉ tài khoản có vai trò phạm vi `team` mới dẫn nhóm, và phải dẫn đúng một nhóm | Database (unique index trên `users.team_id`) và service |
+| Mỗi chi nhánh nhiều nhất một tài khoản có vai trò phạm vi `branch` (Tổng quản lý) | Service (vai trò nằm ở bảng khác) |
 | Các bước duyệt của một loại đơn luôn liền nhau từ 1 | Service, đã thử |
 | Chỉ kỳ công đang `open` mới sửa hoặc xoá được | Service, đã thử |
 | Không ai tự đổi vai trò hay tự khoá tài khoản của chính mình | Service, đã thử |

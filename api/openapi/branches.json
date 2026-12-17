@@ -542,7 +542,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Sửa chi nhánh",
         "operationId": "updateBranch",
-        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại).",
+        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại). Tạm ngừng (`status: inactive`) trả 409 nếu còn nhân viên đang làm, máy đang bật, tài khoản đang hoạt động, hoặc nhóm chưa xoá (kể cả nhóm đã tạm ngừng).",
         "parameters": [
           {
             "name": "id",
@@ -782,7 +782,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Xoá chi nhánh",
         "operationId": "deleteBranch",
-        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy hoặc tài khoản chưa xoá.",
+        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy, tài khoản hoặc nhóm chưa xoá.",
         "parameters": [
           {
             "name": "id",
@@ -961,6 +961,30 @@
         ],
         "additionalProperties": false
       },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nguyễn Thị Mai Anh"
+          },
+          "email": {
+            "type": "string",
+            "example": "maianh@example.com"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "Bản rút gọn của một tài khoản mà bản ghi khác trỏ tới."
+      },
       "Pagination": {
         "type": "object",
         "properties": {
@@ -1101,6 +1125,15 @@
               "inactive"
             ]
           },
+          "manager": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Account"
+              }
+            ],
+            "nullable": true,
+            "description": "Tổng quản lý: tài khoản chưa xoá có vai trò phạm vi `branch` gắn với chi nhánh này (mỗi chi nhánh nhiều nhất một); null khi chưa có. Chỉ đọc: gán bằng `role_id` và `branch_id` trên /users."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -1125,6 +1158,7 @@
           "late_grace_minutes",
           "early_leave_grace_minutes",
           "status",
+          "manager",
           "created_at",
           "updated_at"
         ],
@@ -1186,6 +1220,15 @@
               "active",
               "inactive"
             ]
+          },
+          "manager": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Account"
+              }
+            ],
+            "nullable": true,
+            "description": "Tổng quản lý: tài khoản chưa xoá có vai trò phạm vi `branch` gắn với chi nhánh này (mỗi chi nhánh nhiều nhất một); null khi chưa có. Chỉ đọc: gán bằng `role_id` và `branch_id` trên /users."
           }
         },
         "required": [
@@ -1198,7 +1241,8 @@
           "work_end_time",
           "late_grace_minutes",
           "early_leave_grace_minutes",
-          "status"
+          "status",
+          "manager"
         ],
         "additionalProperties": false,
         "description": "Một dòng của danh sách. Nghỉ trưa, thứ làm việc và ngày tạo, ngày sửa có ở GET /branches/{id}."

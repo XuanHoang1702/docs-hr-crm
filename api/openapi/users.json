@@ -215,7 +215,7 @@
         "x-apidog-folder": "Organization/Tài khoản",
         "summary": "Tạo tài khoản",
         "operationId": "createUser",
-        "description": "Quyền: `user.read` để xem, `user.write` để tạo, sửa, xoá.",
+        "description": "Quyền: `user.read` để xem, `user.write` để tạo, sửa, xoá. Mỗi nhóm một trưởng nhóm, mỗi chi nhánh một tài khoản có vai trò phạm vi `branch` (Tổng quản lý), kể cả tài khoản đang khoá: người thứ hai trả 409.",
         "requestBody": {
           "required": true,
           "content": {
@@ -248,13 +248,19 @@
                   },
                   "branch_id": {
                     "type": "string",
-                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có `user.read`, `user.write` hoặc `role.write` (400).",
+                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có phạm vi `team`, hoặc có `user.read`, `user.write`, `role.write` (400). Mỗi chi nhánh nhiều nhất một tài khoản có vai trò phạm vi `branch` (409).",
                     "format": "uuid",
                     "nullable": true
                   },
                   "employee_id": {
                     "type": "string",
                     "description": "Nhân viên gắn với tài khoản. Bắt buộc khi vai trò có phạm vi `own`.",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "team_id": {
+                    "type": "string",
+                    "description": "Nhóm tài khoản làm trưởng nhóm. Bắt buộc khi vai trò có phạm vi `team`; phải là null với vai trò phạm vi khác (400). Mỗi nhóm nhiều nhất một trưởng nhóm (409).",
                     "format": "uuid",
                     "nullable": true
                   }
@@ -529,7 +535,7 @@
         "x-apidog-folder": "Organization/Tài khoản",
         "summary": "Sửa tài khoản",
         "operationId": "updateUser",
-        "description": "Quyền: `user.read` để xem, `user.write` để tạo, sửa, xoá. Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. Không ai tự đổi vai trò hay tự khoá chính mình (409). Không sửa được tài khoản có vai trò nhiều quyền hơn người gọi (403). Luôn còn ít nhất một tài khoản admin đang hoạt động (409).",
+        "description": "Quyền: `user.read` để xem, `user.write` để tạo, sửa, xoá. Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. Không ai tự đổi vai trò hay tự khoá chính mình (409). Không sửa được tài khoản có vai trò nhiều quyền hơn người gọi (403). Luôn còn ít nhất một tài khoản admin đang hoạt động (409). Mỗi nhóm một trưởng nhóm, mỗi chi nhánh một Tổng quản lý (409). Đổi sang vai trò không có phạm vi `team` thì gửi kèm `team_id: null` (400).",
         "parameters": [
           {
             "name": "id",
@@ -576,13 +582,19 @@
                   },
                   "branch_id": {
                     "type": "string",
-                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có `user.read`, `user.write` hoặc `role.write` (400).",
+                    "description": "Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có phạm vi `team`, hoặc có `user.read`, `user.write`, `role.write` (400). Mỗi chi nhánh nhiều nhất một tài khoản có vai trò phạm vi `branch` (409).",
                     "format": "uuid",
                     "nullable": true
                   },
                   "employee_id": {
                     "type": "string",
                     "description": "Nhân viên gắn với tài khoản. Bắt buộc khi vai trò có phạm vi `own`.",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "team_id": {
+                    "type": "string",
+                    "description": "Nhóm tài khoản làm trưởng nhóm. Bắt buộc khi vai trò có phạm vi `team`; phải là null với vai trò phạm vi khác (400). Mỗi nhóm nhiều nhất một trưởng nhóm (409).",
                     "format": "uuid",
                     "nullable": true
                   },
@@ -916,6 +928,30 @@
         ],
         "additionalProperties": false
       },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nguyễn Thị Mai Anh"
+          },
+          "email": {
+            "type": "string",
+            "example": "maianh@example.com"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "Bản rút gọn của một tài khoản mà bản ghi khác trỏ tới."
+      },
       "Pagination": {
         "type": "object",
         "properties": {
@@ -1018,6 +1054,15 @@
             "nullable": true,
             "description": "Chi nhánh được xem; null là mọi chi nhánh."
           },
+          "team": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              }
+            ],
+            "nullable": true,
+            "description": "Nhóm tài khoản làm trưởng nhóm; chỉ có khi vai trò có phạm vi `team`."
+          },
           "last_login_at": {
             "type": "string",
             "format": "date-time",
@@ -1038,6 +1083,7 @@
           "status",
           "employee",
           "branch",
+          "team",
           "last_login_at",
           "created_at"
         ],

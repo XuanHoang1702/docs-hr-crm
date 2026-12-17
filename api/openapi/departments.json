@@ -483,7 +483,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Sửa phòng ban",
         "operationId": "updateDepartment",
-        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá.",
+        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá. Tạm ngừng (`status: inactive`) trả 409 nếu còn nhân viên đang làm hoặc còn nhóm chưa xoá thuộc phòng ban.",
         "parameters": [
           {
             "name": "id",
@@ -667,7 +667,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Xoá phòng ban",
         "operationId": "deleteDepartment",
-        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm.",
+        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm hoặc còn nhóm chưa xoá thuộc phòng ban.",
         "parameters": [
           {
             "name": "id",
@@ -845,6 +845,30 @@
           "name"
         ],
         "additionalProperties": false
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nguyễn Thị Mai Anh"
+          },
+          "email": {
+            "type": "string",
+            "example": "maianh@example.com"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "Bản rút gọn của một tài khoản mà bản ghi khác trỏ tới."
       },
       "Pagination": {
         "type": "object",

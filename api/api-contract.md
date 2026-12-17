@@ -16,8 +16,8 @@ Tài liệu được suy ra từ hai nguồn:
 | File | Nội dung |
 |---|---|
 | [conventions.md](conventions.md) | Quy ước chung: địa chỉ, khuôn response, mã lỗi, kiểu dữ liệu, quy tắc ghi, CRUD, phân trang, tìm kiếm |
-| [auth.md](auth.md) | Đăng nhập, token, rate limit, phân quyền theo vai trò và chi nhánh, xem nhật ký |
-| [organization.md](organization.md) | Chi nhánh, phòng ban, chức danh, nhân viên, máy chấm công, gán mã máy, tài khoản |
+| [auth.md](auth.md) | Đăng nhập, token, rate limit, phân quyền theo vai trò, chi nhánh và nhóm, xem nhật ký |
+| [organization.md](organization.md) | Chi nhánh, phòng ban, nhóm, chức danh, nhân viên, máy chấm công, gán mã máy, tài khoản |
 | [attendance.md](attendance.md) | Ngày lễ, lượt chấm, ngày công, kỳ công, bảng công; cách tính công |
 | [requests.md](requests.md) | Luồng duyệt và đơn từ |
 | [assistant.md](assistant.md) | Trợ lý AI: người dùng nhờ AI thao tác thay mình |
@@ -30,14 +30,14 @@ Tài liệu được suy ra từ hai nguồn:
 
 | Hạng mục | Trạng thái |
 |---|---|
-| Schema 17 bảng trong database `hr_crm` | Đã có. Chạy sạch trên PostgreSQL 18.7; chưa thử trên PostgreSQL 15 |
+| Schema 18 bảng trong database `hr_crm` (bảng `teams` thêm ở `0004_teams.sql`) | Đã có. Chạy sạch trên PostgreSQL 18.7; chưa thử trên PostgreSQL 15 |
 | Dữ liệu mẫu (`hr_crm_be/src/db/seeds/dev_sample.sql`) | Đã có: 2 chi nhánh, 3 chức danh, giờ làm việc thứ Hai đến thứ Bảy của mỗi chi nhánh, 3 nhân viên |
 | `GET /health` | Đã có |
-| CRUD cho 11 bảng người dùng quản lý: `branches`, `departments`, `positions`, `employees`, `users`, `roles`, `devices`, `device_user_mappings`, `holidays`, `approval_flows`, `attendance_periods` | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có), [Organization](organization.md) đến [Request](requests.md)). Mỗi thao tác ghi tạo một dòng `audit_logs` |
+| CRUD cho 12 bảng người dùng quản lý: `branches`, `departments`, `teams`, `positions`, `employees`, `users`, `roles`, `devices`, `device_user_mappings`, `holidays`, `approval_flows`, `attendance_periods` | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có), [Organization](organization.md) đến [Request](requests.md)). Mỗi thao tác ghi tạo một dòng `audit_logs` |
 | Phân trang và tìm kiếm gần đúng dùng chung cho mọi danh sách | Đã có (xem [CRUD, phân trang và tìm kiếm dùng chung](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có)) |
 | Đăng nhập: `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` | Đã có (xem [Đăng nhập](auth.md#đăng-nhập)). Phiên lưu trong Redis; refresh token nằm trong cookie HttpOnly |
 | Vai trò và quyền | Đã có (xem [Xác thực và phân quyền](auth.md#xác-thực-và-phân-quyền)): vai trò do người dùng quản lý ở `/roles`, mỗi endpoint kiểm tra quyền `<tài nguyên>.read` / `.write` của vai trò |
-| Phạm vi dữ liệu theo chi nhánh | Đã có cho `/employees`; các endpoint dữ liệu nhân viên còn lại áp khi được làm |
+| Phạm vi dữ liệu theo chi nhánh và theo nhóm | Đã có cho `/employees` và `/teams`; các endpoint dữ liệu nhân viên còn lại áp khi được làm |
 | Xem nhật ký thao tác (`GET /audit-logs`) | Đã có (xem [Nhật ký thao tác](auth.md#nhật-ký-thao-tác)); mỗi dòng ghi người ra lệnh và cách thực hiện (`via`: tự thao tác hay qua trợ lý AI) |
 | Trợ lý AI (`POST /assistant/messages`) | Đã có (xem [Trợ lý AI](assistant.md)): AI thao tác thay người dùng qua các endpoint đã có, trong đúng quyền của tài khoản; thao tác ghi phải được người dùng đồng ý |
 | Đơn và duyệt đơn; import lượt chấm; tính công; chốt kỳ; bảng công | Đề xuất |
@@ -46,7 +46,7 @@ Xem database: host `127.0.0.1`, port `5433`, database `hr_crm`, user `hr_crm`, m
 
 ## Tất cả endpoint
 
-Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Cột "Ai" ghi vai trò có sẵn (NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`) theo quyền mặc định; quyền thực của từng vai trò sửa được ở `/roles`. "CRUD" là đủ năm thao tác: danh sách, xem một, tạo, sửa (`PATCH`), xoá (xem [conventions.md](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có)).
+Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Cột "Ai" ghi vai trò có sẵn (NV = `employee`, TN = `team_lead` Trưởng nhóm, QL = `branch_manager` Tổng quản lý, HR = `hr`, AD = `admin`) theo quyền mặc định; quyền thực của từng vai trò sửa được ở `/roles`. "CRUD" là đủ năm thao tác: danh sách, xem một, tạo, sửa (`PATCH`), xoá (xem [conventions.md](conventions.md#crud-phân-trang-và-tìm-kiếm-dùng-chung-đã-có)).
 
 ### Đăng nhập và nhật ký — [auth.md](auth.md)
 
@@ -55,8 +55,8 @@ Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Cột "Ai" g
 | POST | `/auth/login` | công khai | Đăng nhập: nhận access token và cookie refresh | Đã có |
 | POST | `/auth/refresh` | công khai | Đổi cookie refresh lấy access token mới và cookie mới; không có body | Đã có |
 | POST | `/auth/logout` | đã đăng nhập | Kết thúc phiên của thiết bị đang gọi, xoá cookie | Đã có |
-| GET | `/auth/me` | đã đăng nhập | Tài khoản đang dùng, kèm phạm vi và danh sách quyền | Đã có |
-| CRUD | `/roles` | AD (HR chỉ xem) | Vai trò, quyền và phạm vi dữ liệu của vai trò; xoá mềm | Đã có |
+| GET | `/auth/me` | đã đăng nhập | Tài khoản đang dùng, kèm nhóm đang dẫn, phạm vi và danh sách quyền | Đã có |
+| CRUD | `/roles` | AD (HR chỉ xem) | Vai trò, quyền và phạm vi dữ liệu của vai trò (`own`, `team`, `branch`, `all`); xoá mềm | Đã có |
 | GET | `/permissions` | AD, HR | Danh mục quyền, chỉ đọc | Đã có |
 | POST | `/auth/change-password` | đã đăng nhập | Tự đổi mật khẩu | Đề xuất |
 | GET | `/audit-logs`, `/audit-logs/:id` | HR, AD | Xem nhật ký thao tác: ai làm gì, lúc nào, tự làm hay qua trợ lý AI | Đã có |
@@ -65,14 +65,19 @@ Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Cột "Ai" g
 
 | Method | Đường dẫn | Ai | Việc | Trạng thái |
 |---|---|---|---|---|
-| CRUD | `/branches` | HR, AD | Chi nhánh và giờ làm việc; xoá mềm | Đã có |
-| CRUD | `/departments` | HR, AD | Phòng ban; xoá mềm | Đã có |
-| CRUD | `/positions` | HR, AD | Chức danh; xoá mềm | Đã có |
-| CRUD trừ xoá | `/employees` | HR, AD; QL chỉ xem chi nhánh mình | Nhân viên; đổi `branch_id` là điều chuyển | Đã có |
+| CRUD | `/branches` | HR, AD; QL, TN chỉ xem | Chi nhánh và giờ làm việc, kèm Tổng quản lý (`manager`, chỉ đọc); xoá mềm | Đã có |
+| CRUD | `/departments` | HR, AD; QL, TN chỉ xem | Phòng ban; xoá mềm | Đã có |
+| GET | `/teams` | HR, AD; QL xem nhóm phục vụ chi nhánh mình, TN xem nhóm mình | Danh sách nhóm; lọc `?department_id=&branch_id=&status=&q=` | Đã có |
+| GET | `/teams/:id` | như trên | Một nhóm, kèm phòng ban, các chi nhánh, trưởng nhóm, số người | Đã có |
+| POST | `/teams` | HR, AD | Tạo nhóm: một phòng ban phục vụ một hay nhiều chi nhánh | Đã có |
+| PATCH | `/teams/:id` | HR, AD | Sửa nhóm, tạm ngừng bằng `status: inactive` | Đã có |
+| DELETE | `/teams/:id` | HR, AD | Xoá mềm nhóm đã hết người và hết trưởng nhóm | Đã có |
+| CRUD | `/positions` | HR, AD; QL, TN chỉ xem | Chức danh; xoá mềm | Đã có |
+| CRUD trừ xoá | `/employees` | HR, AD; QL chỉ xem chi nhánh mình, TN chỉ xem nhóm mình | Nhân viên; đổi `branch_id` là điều chuyển; `team_id` là nhóm | Đã có |
 | POST | `/employees/:id/terminate` | HR, AD | Cho nghỉ việc (thay cho xoá) | Đã có |
 | CRUD | `/devices` | HR, AD | Máy chấm công; xoá mềm | Đã có |
 | CRUD | `/device-user-mappings` | HR, AD | Mã trên máy ứng với nhân viên nào, từ ngày nào | Đã có |
-| CRUD | `/users` | AD | Tài khoản đăng nhập; xoá mềm | Đã có |
+| CRUD | `/users` | AD | Tài khoản đăng nhập; trưởng nhóm có `team_id`; mỗi chi nhánh một Tổng quản lý; xoá mềm | Đã có |
 
 ### Attendance — [attendance.md](attendance.md)
 

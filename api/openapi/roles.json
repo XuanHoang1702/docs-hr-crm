@@ -140,6 +140,7 @@
               "type": "string",
               "enum": [
                 "own",
+                "team",
                 "branch",
                 "all"
               ]
@@ -318,9 +319,10 @@
                   },
                   "scope": {
                     "type": "string",
-                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
+                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `team` nhóm tài khoản làm trưởng nhóm, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
                     "enum": [
                       "own",
+                      "team",
                       "branch",
                       "all"
                     ]
@@ -604,7 +606,7 @@
         "x-apidog-folder": "Access/Vai trò và quyền",
         "summary": "Sửa vai trò",
         "operationId": "updateRole",
-        "description": "Quyền: `role.read` để xem, `role.write` để tạo, sửa, xoá. `permissions` gửi lên là thay cả tập. Chỉ thêm được quyền mà chính người gọi đang có (403). Trả 409 khi: sửa mã, phạm vi hay quyền của vai trò hệ thống; đổi sang `branch` mà còn tài khoản chưa có chi nhánh; đổi sang `own` mà còn tài khoản chưa gắn nhân viên; vai trò đang là người duyệt mà bỏ `request.approve` hoặc đổi sang `own`. Thay đổi có hiệu lực ở request kế tiếp của mọi tài khoản dùng vai trò.",
+        "description": "Quyền: `role.read` để xem, `role.write` để tạo, sửa, xoá. `permissions` gửi lên là thay cả tập. Chỉ thêm được quyền mà chính người gọi đang có (403). Trả 409 khi: sửa mã, phạm vi hay quyền của vai trò hệ thống; đổi sang `branch` mà còn tài khoản chưa có chi nhánh, hoặc mà một chi nhánh sẽ có hai tài khoản phạm vi `branch` (Tổng quản lý); đổi sang `own` mà còn tài khoản chưa gắn nhân viên; đổi sang hay ra khỏi `team` khi vai trò còn tài khoản dùng (tài khoản chưa dẫn nhóm, hoặc đang dẫn nhóm); vai trò đang là người duyệt mà bỏ `request.approve` hoặc đổi sang `own`. Thay đổi có hiệu lực ở request kế tiếp của mọi tài khoản dùng vai trò.",
         "parameters": [
           {
             "name": "id",
@@ -644,9 +646,10 @@
                   },
                   "scope": {
                     "type": "string",
-                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
+                    "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `team` nhóm tài khoản làm trưởng nhóm, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
                     "enum": [
                       "own",
+                      "team",
                       "branch",
                       "all"
                     ]
@@ -982,6 +985,30 @@
         ],
         "additionalProperties": false
       },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nguyễn Thị Mai Anh"
+          },
+          "email": {
+            "type": "string",
+            "example": "maianh@example.com"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "Bản rút gọn của một tài khoản mà bản ghi khác trỏ tới."
+      },
       "Pagination": {
         "type": "object",
         "properties": {
@@ -1066,9 +1093,10 @@
           },
           "scope": {
             "type": "string",
-            "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
+            "description": "Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `team` nhóm tài khoản làm trưởng nhóm, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).",
             "enum": [
               "own",
+              "team",
               "branch",
               "all"
             ]

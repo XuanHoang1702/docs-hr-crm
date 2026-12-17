@@ -2,7 +2,7 @@
 
 [← Tổng quan API](api-contract.md)
 
-Cột "Ai" ghi bốn vai trò có sẵn: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. Đó là mặc định: endpoint đã có kiểm tra theo **quyền** của vai trò (`<tài nguyên>.read` để xem, `.write` để ghi), và admin đổi được quyền của từng vai trò, tạo vai trò mới. Chi tiết ở [auth.md](auth.md#xác-thực-và-phân-quyền).
+Cột "Ai" ghi năm vai trò có sẵn: NV = `employee`, TN = `team_lead` (Trưởng nhóm), QL = `branch_manager` (Tổng quản lý), HR = `hr`, AD = `admin`. Đó là mặc định: endpoint đã có kiểm tra theo **quyền** của vai trò (`<tài nguyên>.read` để xem, `.write` để ghi), và admin đổi được quyền của từng vai trò, tạo vai trò mới. Chi tiết ở [auth.md](auth.md#xác-thực-và-phân-quyền).
 
 ## Endpoint
 
@@ -12,9 +12,9 @@ Cột "Ai" ghi bốn vai trò có sẵn: NV = `employee`, QL = `branch_manager`,
 | POST | `/auth/login` | công khai | **Đã có.** Gửi `email`, `password`; đúng thì 200, access token và cookie refresh. Xem [Đăng nhập](#đăng-nhập) |
 | POST | `/auth/refresh` | công khai | **Đã có.** Không có body: server đọc refresh token từ cookie `__Host-hr_refresh`, trả access token mới và đặt cookie mới; token cũ hết hiệu lực ngay |
 | POST | `/auth/logout` | đã đăng nhập | **Đã có.** Kết thúc phiên của thiết bị đang gọi và xoá cookie; các thiết bị khác không bị ảnh hưởng |
-| GET | `/auth/me` | đã đăng nhập | **Đã có.** Tài khoản, vai trò, nhân viên gắn kèm, chi nhánh được xem, phạm vi dữ liệu và danh sách quyền |
+| GET | `/auth/me` | đã đăng nhập | **Đã có.** Tài khoản, vai trò, nhân viên gắn kèm, chi nhánh được xem, nhóm đang dẫn, phạm vi dữ liệu và danh sách quyền |
 | GET | `/permissions` | `role.read` | **Đã có.** Danh mục quyền, chia nhóm; do code định nghĩa, chỉ đọc |
-| CRUD | `/roles` | `role.read` / `role.write` | **Đã có.** Vai trò: `code`, `name`, `description`, `scope`, `permissions`. Lọc `?scope=`, `?q=` |
+| CRUD | `/roles` | `role.read` / `role.write` | **Đã có.** Vai trò: `code`, `name`, `description`, `scope` (`own`, `team`, `branch`, `all`), `permissions`. Lọc `?scope=`, `?q=` |
 | POST | `/auth/change-password` | đã đăng nhập | Đề xuất |
 
 Mọi endpoint trừ `/auth/login` và `/auth/refresh` yêu cầu header `Authorization: Bearer <access_token>`.
@@ -54,12 +54,12 @@ Kết quả của `/auth/me`:
 ```json
 { "id": "<uuid>", "email": "admin@example.com", "name": "Admin",
   "role": { "id": "<uuid>", "code": "admin", "name": "Quản trị hệ thống" }, "status": "active",
-  "employee": null, "branch": null,
+  "employee": null, "branch": null, "team": null,
   "last_login_at": "2026-12-07T09:45:00Z", "created_at": "2026-12-07T06:50:31Z",
   "scope": "all", "permissions": ["branch.read", "branch.write", "…"] }
 ```
 
-`/users` trả cùng hình dạng này, trừ `scope` và `permissions`. FE dùng `permissions` để ẩn hiện menu và nút; backend mới là nơi chặn.
+`team` là nhóm tài khoản làm trưởng nhóm `{ id, code, name }`, chỉ có khi vai trò có phạm vi `team`; còn lại là `null`. `/users` trả cùng hình dạng này, trừ `scope` và `permissions`. FE dùng `permissions` để ẩn hiện menu và nút; backend mới là nơi chặn.
 
 Cách token được quản lý để một token bị lộ không dùng được lâu:
 
@@ -101,54 +101,73 @@ Mỗi tài khoản có đúng một **vai trò**. Vai trò là dữ liệu do ng
 | Nhóm endpoint | Quyền cần có |
 |---|---|
 | `/auth/logout`, `/auth/me` | Chỉ cần đăng nhập |
-| `/branches`, `/departments`, `/positions`, `/employees`, `/holidays`, `/approval-flows`, `/users`, `/roles` | `GET` cần `<tên>.read`; method khác cần `<tên>.write`. Tên: `branch`, `department`, `position`, `employee`, `holiday`, `approval_flow`, `user`, `role` |
+| `/branches`, `/departments`, `/teams`, `/positions`, `/employees`, `/holidays`, `/approval-flows`, `/users`, `/roles` | `GET` cần `<tên>.read`; method khác cần `<tên>.write`. Tên: `branch`, `department`, `team`, `position`, `employee`, `holiday`, `approval_flow`, `user`, `role` |
 | `/devices`, `/device-user-mappings` | `device.read` / `device.write` (mã trên máy là một phần của máy) |
 | `/attendance-periods` | `period.read` / `period.write` |
 | `/permissions` | `role.read` |
 
-Thiếu quyền nhận 403 `COMMON_FORBIDDEN`. Danh mục có 34 quyền; ngoài `read`/`write` còn các quyền hành động dành cho endpoint chưa làm: `period.close`, `period.reopen`, `punch.read`, `punch.import`, `attendance.read`, `attendance.confirm`, `attendance.recalculate`, `timesheet.read`, `timesheet.generate`, `timesheet.confirm`, `request.read`, `request.create`, `request.approve`, `audit_log.read`.
+Thiếu quyền nhận 403 `COMMON_FORBIDDEN`. Danh mục có 36 quyền (`team.read`, `team.write` nằm trong nhóm `organization`); ngoài `read`/`write` còn các quyền hành động dành cho endpoint chưa làm: `period.close`, `period.reopen`, `punch.read`, `punch.import`, `attendance.read`, `attendance.confirm`, `attendance.recalculate`, `timesheet.read`, `timesheet.generate`, `timesheet.confirm`, `request.read`, `request.create`, `request.approve`, `audit_log.read`.
 
-Quy tắc của một tập quyền (sai trả 400): mỗi mã phải có trong danh mục, không lặp, và quyền nào cũng phải kèm `.read` của cùng tài nguyên (`employee.write` cần `employee.read`). Ba quyền quản lý truy cập `user.read`, `user.write`, `role.write` chỉ dành cho vai trò phạm vi `all`: người quản lý tài khoản hay vai trò cấp được quyền vào mọi chi nhánh, kể cả cho chính mình.
+Quy tắc của một tập quyền (sai trả 400): mỗi mã phải có trong danh mục, không lặp, và quyền nào cũng phải kèm `.read` của cùng tài nguyên (`employee.write` cần `employee.read`). Ba quyền quản lý truy cập `user.read`, `user.write`, `role.write` chỉ dành cho vai trò phạm vi `all`: người quản lý tài khoản hay vai trò cấp được quyền vào mọi chi nhánh, kể cả cho chính mình. `team.write` cũng chỉ dành cho vai trò phạm vi `all`, vì nhóm trải qua nhiều chi nhánh (vai trò phạm vi khác giữ nó trả 400). Khác ba quyền trên, vai trò `all` có `team.write` vẫn gán được cho tài khoản có chi nhánh; tài khoản đó tạo, sửa, xoá nhóm thì nhận 403.
 
 ### Phạm vi dữ liệu
 
 | `scope` của vai trò | Tài khoản thấy dữ liệu của ai | Tài khoản bắt buộc có |
 |---|---|---|
 | `own` | Chỉ nhân viên gắn với tài khoản | `employee_id` |
+| `team` | Nhân viên của nhóm tài khoản làm trưởng nhóm (nhân viên có `team_id` là nhóm đó) | `team_id`; không nhận `branch_id` |
 | `branch` | Nhân viên của chi nhánh của tài khoản | `branch_id` |
 | `all` | Mọi chi nhánh; nhưng nếu tài khoản có `branch_id` thì chỉ chi nhánh đó | |
 
-- Phạm vi chỉ áp cho dữ liệu của nhân viên. **Đã áp** cho `/employees`; lượt chấm, ngày công, bảng công, đơn sẽ áp cùng lúc các endpoint đó được làm. Danh mục chung (chi nhánh, phòng ban, chức danh, ngày lễ, kỳ công, máy, tài khoản, vai trò) chỉ cần quyền.
-- Danh sách: server tự thu hẹp theo phạm vi, không tin tham số FE gửi. Lọc `?branch_id=` ngoài phạm vi trả `403`.
+- Phạm vi chỉ áp cho dữ liệu của nhân viên. **Đã áp** cho `/employees` và `/teams`; lượt chấm, ngày công, bảng công, đơn sẽ áp cùng lúc các endpoint đó được làm. Danh mục chung (chi nhánh, phòng ban, chức danh, ngày lễ, kỳ công, máy, tài khoản, vai trò) chỉ cần quyền.
+- `/teams`: `branch` thấy nhóm phục vụ chi nhánh mình, `team` thấy nhóm mình dẫn, `own` thấy nhóm mình thuộc về. Tạo, sửa, xoá nhóm chỉ dành cho phạm vi `all` (403).
+- Danh sách: server tự thu hẹp theo phạm vi, không tin tham số FE gửi. Lọc `?branch_id=` ngoài phạm vi trả `403`; với phạm vi `team`, lọc `/employees?team_id=` nhóm khác cũng trả `403`.
 - Một bản ghi ngoài phạm vi trả `404`, như thể không tồn tại.
-- Ghi: tài khoản phạm vi `branch` chỉ tạo, sửa nhân viên trong chi nhánh của mình và không điều chuyển người ra ngoài (403). Phạm vi `own` không ghi được dữ liệu nhân viên (403).
+- Ghi: tài khoản phạm vi `branch` chỉ tạo, sửa nhân viên trong chi nhánh của mình và không điều chuyển người ra ngoài (403). Phạm vi `team` (nếu vai trò có `employee.write`) chỉ tạo, sửa nhân viên trong nhóm mình: tạo phải gửi `team_id` là nhóm mình, và không đưa người ra khỏi nhóm (403). Phạm vi `own` không ghi được dữ liệu nhân viên (403).
 - `/auth/me` trả `scope` là phạm vi đang áp cho tài khoản.
-- Tài khoản có phạm vi đang áp khác `all` (vai trò `branch`, `own`, hoặc vai trò `all` nhưng tài khoản có `branch_id`) không dùng được `user.read`, `user.write`, `role.write`, kể cả khi vai trò có; `/auth/me` không liệt kê chúng và endpoint trả 403.
+- Tài khoản có phạm vi đang áp khác `all` (vai trò `branch`, `team`, `own`, hoặc vai trò `all` nhưng tài khoản có `branch_id`) không dùng được `user.read`, `user.write`, `role.write`, kể cả khi vai trò có; `/auth/me` không liệt kê chúng và endpoint trả 403.
 
 ### Vai trò có sẵn
 
-Migration tạo bốn vai trò. Ba vai trò sau sửa, xoá được qua `/roles`.
+Migration tạo năm vai trò. Bốn vai trò sau `admin` sửa, xoá được qua `/roles`.
 
 | Vai trò | `scope` | Quyền mặc định |
 |---|---|---|
 | `admin` | `all` | **Vai trò hệ thống** (`is_system`): luôn có mọi quyền, kể cả quyền thêm vào code sau này. Chỉ đổi được tên và mô tả; không xoá được |
-| `hr` | `all` | Xem và ghi: chi nhánh, phòng ban, chức danh, nhân viên, máy, ngày lễ, kỳ công, luồng duyệt. Thêm `period.close`, `punch.*`, `attendance.read`, `attendance.recalculate`, `timesheet.read`, `timesheet.generate`, `request.*`, `role.read`, `audit_log.read` |
-| `branch_manager` | `branch` | `employee.read`, `period.read`, `punch.read`, `attendance.read`, `attendance.confirm`, `timesheet.read`, `timesheet.confirm`, `request.read`, `request.create`, `request.approve` |
+| `hr` | `all` | Xem và ghi: chi nhánh, phòng ban, nhóm, chức danh, nhân viên, máy, ngày lễ, kỳ công, luồng duyệt. Thêm `period.close`, `punch.*`, `attendance.read`, `attendance.recalculate`, `timesheet.read`, `timesheet.generate`, `request.*`, `role.read`, `audit_log.read` |
+| `branch_manager` "Tổng quản lý" | `branch` | Chỉ xem để giám sát chi nhánh: `branch.read`, `department.read`, `position.read`, `employee.read`, `team.read`, `period.read`, `punch.read`, `attendance.read`, `timesheet.read`, `request.read`. Mỗi chi nhánh có nhiều nhất một tài khoản dùng vai trò phạm vi `branch` |
+| `team_lead` "Trưởng nhóm" | `team` | Lo người trong nhóm của mình: `branch.read`, `department.read`, `position.read`, `employee.read`, `team.read`, `period.read`, `punch.read`, `attendance.read`, `timesheet.read`, `request.read`, `request.create`, `request.approve` |
 | `employee` | `own` | `period.read`, `punch.read`, `attendance.read`, `timesheet.read`, `request.read`, `request.create` |
+
+Migration `0004_teams.sql` thêm `team_lead`, thêm `team.read`, `team.write` cho `hr`, và đổi `branch_manager` (trước là "Quản lý chi nhánh", có thêm `attendance.confirm`, `timesheet.confirm`, `request.create`, `request.approve`) thành "Tổng quản lý" chỉ xem như trên. Bước cuối chỉ chạy khi vai trò còn giữ tên mặc định và không bước duyệt nào dùng nó, để không đè lên vai trò người dùng đã sửa.
+
+### Trưởng nhóm và Tổng quản lý
+
+Trưởng nhóm là tài khoản có vai trò phạm vi `team` và `team_id` là nhóm nó dẫn. Tổng quản lý là tài khoản có vai trò phạm vi `branch` và `branch_id` là chi nhánh nó giám sát; `/branches` trả tài khoản đó ở `manager`.
+
+| Quy tắc | Trả về |
+|---|---|
+| Tài khoản có vai trò phạm vi `team` thiếu `team_id`, hoặc có `branch_id` (nhóm đã cho biết nơi làm) | 400 |
+| Tài khoản có vai trò phạm vi khác `team` mà có `team_id`; đổi tài khoản sang vai trò khác thì gửi kèm `team_id: null` | 400 |
+| `team_id` không tồn tại, hoặc nhóm đã xoá | 400 |
+| Mỗi nhóm một trưởng nhóm: tạo hay sửa tài khoản thành trưởng nhóm thứ hai của cùng nhóm, kể cả khi người kia đang bị khoá | 409 |
+| Mỗi chi nhánh một Tổng quản lý: tạo hay sửa tài khoản thành tài khoản thứ hai có vai trò phạm vi `branch` ở cùng chi nhánh, kể cả khi người kia đang bị khoá | 409 |
+| `PATCH /roles/:id` đổi phạm vi của vai trò sang hay ra khỏi `team` khi vai trò còn tài khoản dùng: tài khoản chưa dẫn nhóm không dùng được vai trò `team`, tài khoản đang dẫn nhóm không dùng được vai trò khác. Chuyển các tài khoản sang vai trò khác trước | 409 |
+| `PATCH /roles/:id` đổi vai trò sang phạm vi `branch` mà một chi nhánh sẽ có hai tài khoản phạm vi `branch` | 409 |
 
 ### Chống tự nâng quyền và mất quyền quản trị
 
 | Quy tắc | Trả về |
 |---|---|
 | Tạo hoặc sửa vai trò: chỉ thêm được quyền mà chính người gọi đang có | 403 |
-| Vai trò phạm vi `branch` hoặc `own` có `user.read`, `user.write` hay `role.write`, kể cả khi đổi phạm vi của vai trò đang có các quyền đó. Không có quy tắc này, người quản lý chi nhánh được cấp `role.write` có thể tự đổi vai trò của mình sang `all` | 400 |
+| Vai trò phạm vi `branch`, `team` hoặc `own` có `user.read`, `user.write` hay `role.write`, kể cả khi đổi phạm vi của vai trò đang có các quyền đó. Không có quy tắc này, người quản lý chi nhánh được cấp `role.write` có thể tự đổi vai trò của mình sang `all` | 400 |
 | Gán `branch_id` cho tài khoản có vai trò mang `user.read`, `user.write` hay `role.write` (gồm vai trò hệ thống): bị gắn chi nhánh, tài khoản sẽ mất các quyền đó, và admin cuối cùng tự gắn chi nhánh thì không còn ai quản lý được tài khoản | 400 |
 | Tạo, sửa, xoá tài khoản: vai trò hiện tại và vai trò mới của tài khoản đó phải có tập quyền nằm trong tập quyền của người gọi. Nhờ vậy người có `user.write` không đặt lại được mật khẩu của admin để chiếm tài khoản | 403 |
 | Không ai tự đổi vai trò, tự khoá hay tự xoá chính mình | 409 |
 | Luôn còn ít nhất một tài khoản đang hoạt động có vai trò hệ thống: gỡ vai trò, khoá hay xoá tài khoản admin cuối cùng bị từ chối | 409 |
 | Vai trò hệ thống: không sửa `code`, `scope`, `permissions`; không xoá | 409 |
 | Xoá vai trò còn tài khoản hoặc bước duyệt đang dùng | 409 |
-| Đổi vai trò sang `branch` khi còn tài khoản chưa có chi nhánh; sang `own` khi còn tài khoản chưa gắn nhân viên | 409 |
+| Đổi vai trò sang `branch` khi còn tài khoản chưa có chi nhánh; sang `own` khi còn tài khoản chưa gắn nhân viên; sang hay ra khỏi `team`, hay sang `branch` làm một chi nhánh có hai Tổng quản lý (xem [Trưởng nhóm và Tổng quản lý](#trưởng-nhóm-và-tổng-quản-lý)) | 409 |
 | Vai trò đang là người duyệt của một bước duyệt: bỏ `request.approve` hoặc đổi sang `own` | 409 |
 
 Các lỗi 409 trên dùng mã `COMMON_CONFLICT`, `message` nói rõ trường hợp.
@@ -179,9 +198,9 @@ Mỗi thao tác ghi (tạo, sửa, xoá, cho nghỉ việc) tạo một dòng `a
 |---|---|
 | `actor` | Tài khoản **ra lệnh**. Thao tác nhờ trợ lý AI làm vẫn ghi tài khoản của người dùng, không có "tài khoản AI" |
 | `via` | `user`: người dùng tự thao tác. `assistant`: trợ lý AI thực hiện theo lệnh của `actor` (request mang header `X-Client-Via: assistant`; giá trị khác trả 400) |
-| `entity`, `entity_id` | Tên bảng và uuid của bản ghi bị đổi. `entity` là một trong: `branches`, `departments`, `positions`, `employees`, `users`, `roles`, `devices`, `device_user_mappings`, `holidays`, `approval_flows`, `attendance_periods` |
+| `entity`, `entity_id` | Tên bảng và uuid của bản ghi bị đổi. `entity` là một trong: `branches`, `departments`, `positions`, `employees`, `teams`, `users`, `roles`, `devices`, `device_user_mappings`, `holidays`, `approval_flows`, `attendance_periods` |
 | `action` | `create`, `update`, `delete`, `terminate` |
 | `before`, `after` | Bản ghi trước và sau thay đổi, đúng hình dạng API trả lúc đó (không có mật khẩu). `before` là `null` khi tạo, `after` là `null` khi xoá |
 
 - Lọc: `entity` và `via` phải là giá trị trong danh sách (sai trả 400); `entity_id`, `actor_id` là uuid; `from`, `to` là ngày (`YYYY-MM-DD`) tính theo giờ Việt Nam, `from` không sau `to`.
-- Tài khoản phạm vi `all` xem được thao tác của mọi người. Phạm vi `branch` hoặc `own` chỉ xem được thao tác của chính mình (lọc `actor_id` của người khác trả 403), vì nhật ký chứa dữ liệu của mọi chi nhánh.
+- Tài khoản phạm vi `all` xem được thao tác của mọi người. Phạm vi `branch`, `team` hoặc `own` chỉ xem được thao tác của chính mình (lọc `actor_id` của người khác trả 403), vì nhật ký chứa dữ liệu của mọi chi nhánh.

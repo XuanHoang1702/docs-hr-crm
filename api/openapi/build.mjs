@@ -20,6 +20,7 @@ const object = (properties, required = Object.keys(properties)) => ({ type: 'obj
 
 const SHARED = {
   Reference: object({ id: uuid(), code: str('', { example: 'Q7' }), name: str('', { example: 'Aura Quận 7' }) }),
+  Account: { ...object({ id: uuid(), name: str('', { example: 'Nguyễn Thị Mai Anh' }), email: str('', { example: 'maianh@example.com' }) }), description: 'Bản rút gọn của một tài khoản mà bản ghi khác trỏ tới.' },
   Pagination: object({ page: int('Trang hiện tại, từ 1.', { example: 1 }), page_size: int('Số dòng mỗi trang.', { example: 20 }), total: int('Tổng số dòng khớp bộ lọc.', { example: 3 }) }),
   Error: object({
     success: { type: 'boolean', enum: [false] },
@@ -58,15 +59,15 @@ const partial = (schema, extra = {}) => ({ type: 'object', minProperties: 1, add
 
 /**
  * The five operations every resource shares. `r`: { path, tag, folder, name (Vietnamese, lower case), schema,
- * create, update?, filters?, resource (permission prefix), remove ('status' text or false), notes? per operation,
- * row? (schema of a list row, when the list returns less than the full record) }.
+ * create, update?, filters?, resource (permission prefix), remove ('status' text or false), notes? per operation
+ * (list, get, create, update), row? (schema of a list row, when the list returns less than the full record) }.
  */
 function crud(r) {
   const one = ref(r.schema)
   const op = (summary, extra) => ({ tags: [r.tag], 'x-apidog-folder': r.folder, summary, ...extra })
   const who = `Quyền: \`${r.resource}.read\` để xem, \`${r.resource}.write\` để tạo, sửa, xoá.`
   const item = {
-    get: op(`Xem một ${r.name}`, { operationId: `get${r.schema}`, description: who, parameters: [ID], responses: { 200: envelope(200, one), ...failure(400, 401, 403, 404, 429) } }),
+    get: op(`Xem một ${r.name}`, { operationId: `get${r.schema}`, description: [who, r.notes?.get].filter(Boolean).join(' '), parameters: [ID], responses: { 200: envelope(200, one), ...failure(400, 401, 403, 404, 429) } }),
     patch: op(`Sửa ${r.name}`, {
       operationId: `update${r.schema}`, description: [who, r.notes?.update].filter(Boolean).join(' '), parameters: [ID],
       requestBody: json(r.update ?? partial(r.create)), responses: { 200: envelope(200, one), ...failure(400, 401, 403, 404, 409, 429) },
@@ -77,7 +78,7 @@ function crud(r) {
   }
   return {
     [r.path]: {
-      get: op(`Danh sách ${r.name}`, { operationId: `list${r.schema}`, description: who, parameters: [...(r.filters ?? []), ...PAGING], responses: { 200: envelope(200, { type: 'array', items: r.row ? ref(r.row) : one }, true), ...failure(400, 401, 403, 429) } }),
+      get: op(`Danh sách ${r.name}`, { operationId: `list${r.schema}`, description: [who, r.notes?.list].filter(Boolean).join(' '), parameters: [...(r.filters ?? []), ...PAGING], responses: { 200: envelope(200, { type: 'array', items: r.row ? ref(r.row) : one }, true), ...failure(400, 401, 403, 429) } }),
       post: op(`Tạo ${r.name}`, { operationId: `create${r.schema}`, description: [who, r.notes?.create].filter(Boolean).join(' '), requestBody: json(r.create), responses: { 201: envelope(201, one), ...failure(400, 401, 403, 409, 429) } }),
     },
     [`${r.path}/{id}`]: item,
@@ -105,19 +106,20 @@ const branchFields = {
   early_leave_grace_minutes: int('Số phút được về sớm mà không tính.', { minimum: 0, example: 0 }),
 }
 const { break_minutes: _break, work_weekdays: _weekdays, ...branchSummaryFields } = branchFields
+const MANAGER = nullableRef('Account', 'Tổng quản lý: tài khoản chưa xoá có vai trò phạm vi `branch` gắn với chi nhánh này (mỗi chi nhánh nhiều nhất một); null khi chưa có. Chỉ đọc: gán bằng `role_id` và `branch_id` trên /users.')
 const branches = {
   file: 'branches', title: 'Chi nhánh',
   schemas: {
-    Branch: object({ id: uuid(), ...branchFields, status: oneOf(ACTIVE), created_at: instant(), updated_at: instant() }),
-    BranchSummary: { ...object({ id: uuid(), ...branchSummaryFields, status: oneOf(ACTIVE) }), description: 'Một dòng của danh sách. Nghỉ trưa, thứ làm việc và ngày tạo, ngày sửa có ở GET /branches/{id}.' },
+    Branch: object({ id: uuid(), ...branchFields, status: oneOf(ACTIVE), manager: MANAGER, created_at: instant(), updated_at: instant() }),
+    BranchSummary: { ...object({ id: uuid(), ...branchSummaryFields, status: oneOf(ACTIVE), manager: MANAGER }), description: 'Một dòng của danh sách. Nghỉ trưa, thứ làm việc và ngày tạo, ngày sửa có ở GET /branches/{id}.' },
   },
   paths: crud({
     path: '/branches', tag: 'Chi nhánh', folder: `${ORG}/Chi nhánh`, name: 'chi nhánh', schema: 'Branch', row: 'BranchSummary', resource: 'branch',
     create: object(branchFields, ['code', 'name', 'work_start_time', 'work_end_time', 'work_weekdays']),
     update: partial(object(branchFields), { status: oneOf(ACTIVE) }),
     filters: [statusFilter(ACTIVE), Q('mã và tên')],
-    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy hoặc tài khoản chưa xoá.',
-    notes: { update: 'Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại).' },
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy, tài khoản hoặc nhóm chưa xoá.',
+    notes: { update: 'Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại). Tạm ngừng (`status: inactive`) trả 409 nếu còn nhân viên đang làm, máy đang bật, tài khoản đang hoạt động, hoặc nhóm chưa xoá (kể cả nhóm đã tạm ngừng).' },
   }),
 }
 
@@ -130,7 +132,40 @@ const departments = {
     create: object(codeName('CHUYEN_MON', 'Chuyên môn')),
     update: partial(object(codeName('CHUYEN_MON', 'Chuyên môn')), { status: oneOf(ACTIVE) }),
     filters: [statusFilter(ACTIVE), Q('mã và tên')],
-    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm.',
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm hoặc còn nhóm chưa xoá thuộc phòng ban.',
+    notes: { update: 'Tạm ngừng (`status: inactive`) trả 409 nếu còn nhân viên đang làm hoặc còn nhóm chưa xoá thuộc phòng ban.' },
+  }),
+}
+
+const teamFields = {
+  ...codeName('CM_Q7', 'Chuyên môn Quận 7'),
+  department_id: uuid('Phòng ban (chuyên môn) của nhóm, phải tồn tại và đang hoạt động.'),
+  branch_ids: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', format: 'uuid' }, description: 'Các chi nhánh nhóm phục vụ: ít nhất một, mỗi chi nhánh một lần, phải tồn tại và đang hoạt động. PATCH gửi là thay cả danh sách.' },
+}
+const teams = {
+  file: 'teams', title: 'Nhóm',
+  schemas: {
+    Team: object({
+      id: uuid(), code: str('', { example: 'CM_Q7' }), name: str('', { example: 'Chuyên môn Quận 7' }),
+      department: { ...ref('Reference'), description: 'Phòng ban của nhóm; mọi thành viên thuộc phòng ban này.' },
+      branches: { type: 'array', items: ref('Reference'), description: 'Các chi nhánh nhóm phục vụ, xếp theo mã; chi nhánh của mỗi thành viên là một trong số đó.' },
+      lead: nullableRef('Account', 'Trưởng nhóm: tài khoản có vai trò phạm vi `team` và `team_id` là nhóm này; null khi chưa có. Chỉ đọc: gán bằng `team_id` trên /users.'),
+      member_count: int('Số nhân viên của nhóm chưa nghỉ việc.', { example: 5 }),
+      status: oneOf(ACTIVE), created_at: instant(), updated_at: instant(),
+    }),
+  },
+  paths: crud({
+    path: '/teams', tag: 'Nhóm', folder: `${ORG}/Nhóm`, name: 'nhóm', schema: 'Team', resource: 'team',
+    create: object(teamFields),
+    update: partial(object(teamFields), { status: oneOf(ACTIVE) }),
+    filters: [query('department_id', { type: 'string', format: 'uuid' }, 'Lọc theo phòng ban.'), query('branch_id', { type: 'string', format: 'uuid' }, 'Nhóm phục vụ chi nhánh này.'), statusFilter(ACTIVE), Q('mã và tên')],
+    remove: 'Chỉ tài khoản phạm vi `all` (403). Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu nhóm còn nhân viên chưa nghỉ việc hoặc còn trưởng nhóm.',
+    notes: {
+      list: 'Thu hẹp theo phạm vi của tài khoản: `branch` thấy nhóm phục vụ chi nhánh mình (lọc `branch_id` chi nhánh khác trả 403), `team` thấy nhóm mình dẫn, `own` thấy nhóm mình thuộc về.',
+      get: 'Nhóm ngoài phạm vi của tài khoản trả 404.',
+      create: 'Chỉ tài khoản phạm vi `all`, vì nhóm trải qua nhiều chi nhánh (403, kể cả khi vai trò có `team.write`). Nhóm mới ở trạng thái `active`. Phòng ban hay chi nhánh không tồn tại hoặc đã tạm ngừng trả 400. Mã trùng trả 409. Trưởng nhóm gán qua `team_id` trên /users.',
+      update: 'Chỉ tài khoản phạm vi `all` (403). Phòng ban hay chi nhánh đã tạm ngừng chỉ được giữ nếu nhóm đang có sẵn. Trả 409 khi: tạm ngừng nhóm còn nhân viên chưa nghỉ việc hoặc còn trưởng nhóm; đổi `department_id` hay bỏ chi nhánh khỏi `branch_ids` mà còn thành viên chưa nghỉ việc không còn khớp.',
+    },
   }),
 }
 
@@ -153,22 +188,23 @@ const employeeFields = {
   branch_id: uuid('Chi nhánh, phải đang hoạt động.'),
   department_id: uuid('Phòng ban, phải đang hoạt động.'),
   position_id: nullable(uuid('Chức danh.')),
+  team_id: nullable(uuid('Nhóm: phải tồn tại, cùng phòng ban với nhân viên và phục vụ chi nhánh của nhân viên (400). Không vào được nhóm đã tạm ngừng; người đang ở sẵn thì ở lại được. PATCH gửi null để rời nhóm.')),
   hired_on: nullable(date('Ngày vào làm.')),
 }
 const employeePaths = crud({
   path: '/employees', tag: 'Nhân viên', folder: `${ORG}/Nhân viên`, name: 'nhân viên', schema: 'Employee', resource: 'employee',
   create: object(Object.fromEntries(Object.entries(employeeFields).filter(([name]) => name !== 'code')), ['full_name', 'branch_id', 'department_id']),
   update: partial(object(employeeFields), { status: oneOf(['active', 'on_leave'], 'Cho nghỉ việc thì dùng /terminate. Đặt `active` cho người đã nghỉ là nhận lại: `terminated_on` tự xoá.') }),
-  filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), query('department_id', { type: 'string', format: 'uuid' }, 'Lọc theo phòng ban.'), query('position_id', { type: 'string', format: 'uuid' }, 'Lọc theo chức danh.'), query('hired_from', { type: 'string', format: 'date' }, 'Vào làm từ ngày này trở đi.'), query('hired_to', { type: 'string', format: 'date' }, 'Vào làm đến hết ngày này.'), statusFilter(EMPLOYEE_STATUS), Q('mã, họ tên, số điện thoại, email')],
+  filters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Lọc theo chi nhánh.'), query('department_id', { type: 'string', format: 'uuid' }, 'Lọc theo phòng ban.'), query('position_id', { type: 'string', format: 'uuid' }, 'Lọc theo chức danh.'), query('team_id', { type: 'string', format: 'uuid' }, 'Lọc theo nhóm. Tài khoản phạm vi `team` lọc nhóm khác trả 403.'), query('hired_from', { type: 'string', format: 'date' }, 'Vào làm từ ngày này trở đi.'), query('hired_to', { type: 'string', format: 'date' }, 'Vào làm đến hết ngày này.'), statusFilter(EMPLOYEE_STATUS), Q('mã, họ tên, số điện thoại, email')],
   remove: false,
-  notes: { create: 'Tài khoản phạm vi `branch` chỉ tạo được trong chi nhánh của mình (403). Không gửi `code`: server tự sinh mã theo dạng `<mã phòng ban>-<6 số và chữ ngẫu nhiên>`, ví dụ `LE_TAN-3FA9C2`.', update: 'Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`).' },
+  notes: { create: 'Tài khoản phạm vi `branch` chỉ tạo được trong chi nhánh của mình, phạm vi `team` chỉ tạo được trong nhóm mình (gửi `team_id` là nhóm mình) (403). Không gửi `code`: server tự sinh mã theo dạng `<mã phòng ban>-<6 số và chữ ngẫu nhiên>`, ví dụ `LE_TAN-3FA9C2`.', update: 'Đổi `branch_id` là điều chuyển hẳn, có hiệu lực ngay; lịch sử nằm trong nhật ký. Nhân viên đã nghỉ việc không đổi được chi nhánh (409 `EMPLOYEE_TERMINATED`). Đổi `department_id` hay `branch_id` mà nhóm hiện tại không còn khớp trả 400: gửi kèm `team_id` mới, hoặc null. Tài khoản phạm vi `team` không đưa người ra khỏi nhóm mình (403).' },
 })
 const employees = {
   file: 'employees', title: 'Nhân viên',
   schemas: {
     Employee: object({
       id: uuid(), code: str('', { example: 'LE_TAN-3FA9C2' }), full_name: str(), phone: nullable(str()), email: nullable(str()),
-      branch: ref('Reference'), department: ref('Reference'), position: nullableRef('Reference', 'null khi chưa có chức danh.'),
+      branch: ref('Reference'), department: ref('Reference'), position: nullableRef('Reference', 'null khi chưa có chức danh.'), team: nullableRef('Reference', 'Nhóm của nhân viên; null khi chưa thuộc nhóm nào.'),
       hired_on: nullable(date()), terminated_on: nullable(date('Ngày làm việc cuối cùng.')), status: oneOf(EMPLOYEE_STATUS), created_at: instant(), updated_at: instant(),
     }),
   },
@@ -231,13 +267,13 @@ const mappings = {
   }),
 }
 
-const SCOPES = ['own', 'branch', 'all']
+const SCOPES = ['own', 'team', 'branch', 'all']
 const PERMISSIONS = { type: 'array', items: str('', { example: 'employee.read' }), description: 'Mã quyền dạng `<tài nguyên>.<hành động>`, lấy từ GET /permissions. Mỗi quyền một lần; quyền nào cũng cần kèm `.read` của cùng tài nguyên.' }
 const roleFields = {
   code: text('Mã vai trò, không trùng.', 'ke_toan'),
   name: text('', 'Kế toán'),
   description: nullable(text('')),
-  scope: oneOf(SCOPES, 'Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).'),
+  scope: oneOf(SCOPES, 'Phạm vi dữ liệu: `own` chỉ nhân viên gắn với tài khoản, `team` nhóm tài khoản làm trưởng nhóm, `branch` chi nhánh của tài khoản, `all` mọi chi nhánh. `user.read`, `user.write`, `role.write` chỉ dành cho phạm vi `all` (400).'),
   permissions: PERMISSIONS,
 }
 const roles = {
@@ -257,7 +293,7 @@ const roles = {
       remove: 'Xoá mềm. Trả 409 với vai trò hệ thống, hoặc khi còn tài khoản hay bước duyệt đang dùng vai trò.',
       notes: {
         create: 'Chỉ cấp được quyền mà chính người gọi đang có (403).',
-        update: '`permissions` gửi lên là thay cả tập. Chỉ thêm được quyền mà chính người gọi đang có (403). Trả 409 khi: sửa mã, phạm vi hay quyền của vai trò hệ thống; đổi sang `branch` mà còn tài khoản chưa có chi nhánh; đổi sang `own` mà còn tài khoản chưa gắn nhân viên; vai trò đang là người duyệt mà bỏ `request.approve` hoặc đổi sang `own`. Thay đổi có hiệu lực ở request kế tiếp của mọi tài khoản dùng vai trò.',
+        update: '`permissions` gửi lên là thay cả tập. Chỉ thêm được quyền mà chính người gọi đang có (403). Trả 409 khi: sửa mã, phạm vi hay quyền của vai trò hệ thống; đổi sang `branch` mà còn tài khoản chưa có chi nhánh, hoặc mà một chi nhánh sẽ có hai tài khoản phạm vi `branch` (Tổng quản lý); đổi sang `own` mà còn tài khoản chưa gắn nhân viên; đổi sang hay ra khỏi `team` khi vai trò còn tài khoản dùng (tài khoản chưa dẫn nhóm, hoặc đang dẫn nhóm); vai trò đang là người duyệt mà bỏ `request.approve` hoặc đổi sang `own`. Thay đổi có hiệu lực ở request kế tiếp của mọi tài khoản dùng vai trò.',
       },
     }),
   },
@@ -268,12 +304,14 @@ const userFields = {
   name: text('Tên hiển thị.'),
   password: str('Không response nào trả lại mật khẩu.', { minLength: 8, maxLength: 72, format: 'password' }),
   role_id: uuid('Vai trò, phải tồn tại. Chỉ gán được vai trò có tập quyền nằm trong tập quyền của người gọi.'),
-  branch_id: nullable(uuid('Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có `user.read`, `user.write` hoặc `role.write` (400).')),
+  branch_id: nullable(uuid('Chi nhánh được xem; null là theo phạm vi của vai trò. Bắt buộc khi vai trò có phạm vi `branch`. Phải là null khi vai trò có phạm vi `team`, hoặc có `user.read`, `user.write`, `role.write` (400). Mỗi chi nhánh nhiều nhất một tài khoản có vai trò phạm vi `branch` (409).')),
   employee_id: nullable(uuid('Nhân viên gắn với tài khoản. Bắt buộc khi vai trò có phạm vi `own`.')),
+  team_id: nullable(uuid('Nhóm tài khoản làm trưởng nhóm. Bắt buộc khi vai trò có phạm vi `team`; phải là null với vai trò phạm vi khác (400). Mỗi nhóm nhiều nhất một trưởng nhóm (409).')),
 }
 const USER_SCHEMA = object({
   id: uuid(), email: str('', { example: 'admin@example.com' }), name: str(), role: { ...ref('Reference'), description: 'Vai trò của tài khoản.' }, status: oneOf(USER_STATUS),
   employee: nullableRef('Reference', 'Nhân viên gắn với tài khoản.'), branch: nullableRef('Reference', 'Chi nhánh được xem; null là mọi chi nhánh.'),
+  team: nullableRef('Reference', 'Nhóm tài khoản làm trưởng nhóm; chỉ có khi vai trò có phạm vi `team`.'),
   last_login_at: nullable(instant()), created_at: instant(),
 })
 const users = {
@@ -285,7 +323,10 @@ const users = {
     update: partial(object(userFields), { status: oneOf(USER_STATUS) }),
     filters: [query('role_id', { type: 'string', format: 'uuid' }, 'Lọc theo vai trò.'), query('branch_id', { type: 'string', format: 'uuid' }, 'Tài khoản gắn với chi nhánh này.'), statusFilter(USER_STATUS), Q('email và tên')],
     remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Tài khoản bị đăng xuất khỏi mọi thiết bị. Không ai tự xoá chính mình (409). Không xoá được tài khoản có vai trò nhiều quyền hơn người gọi (403), hay tài khoản admin đang hoạt động cuối cùng (409).',
-    notes: { update: 'Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. Không ai tự đổi vai trò hay tự khoá chính mình (409). Không sửa được tài khoản có vai trò nhiều quyền hơn người gọi (403). Luôn còn ít nhất một tài khoản admin đang hoạt động (409).' },
+    notes: {
+      create: 'Mỗi nhóm một trưởng nhóm, mỗi chi nhánh một tài khoản có vai trò phạm vi `branch` (Tổng quản lý), kể cả tài khoản đang khoá: người thứ hai trả 409.',
+      update: 'Đổi mật khẩu hoặc khoá thì tài khoản bị đăng xuất khỏi mọi thiết bị ngay. Không ai tự đổi vai trò hay tự khoá chính mình (409). Không sửa được tài khoản có vai trò nhiều quyền hơn người gọi (403). Luôn còn ít nhất một tài khoản admin đang hoạt động (409). Mỗi nhóm một trưởng nhóm, mỗi chi nhánh một Tổng quản lý (409). Đổi sang vai trò không có phạm vi `team` thì gửi kèm `team_id: null` (400).',
+    },
   }),
 }
 
@@ -353,7 +394,7 @@ const auth = {
   file: 'auth', title: 'Đăng nhập',
   schemas: {
     AccessToken: TOKENS, User: USER_SCHEMA,
-    Me: { allOf: [ref('User'), object({ scope: oneOf(SCOPES, 'Phạm vi dữ liệu đang áp cho tài khoản: của vai trò, thu hẹp về `branch` nếu tài khoản có gán chi nhánh.'), permissions: { type: 'array', items: str('', { example: 'employee.read' }), description: 'Quyền của vai trò; vai trò hệ thống có mọi quyền. Tài khoản có `scope` khác `all` không có `user.read`, `user.write`, `role.write`, kể cả khi vai trò có.' } })] },
+    Me: { allOf: [ref('User'), object({ scope: oneOf(SCOPES, 'Phạm vi dữ liệu đang áp cho tài khoản: của vai trò, thu hẹp về `branch` nếu tài khoản có gán chi nhánh. `team`: chỉ nhân viên của nhóm tài khoản dẫn.'), permissions: { type: 'array', items: str('', { example: 'employee.read' }), description: 'Quyền của vai trò; vai trò hệ thống có mọi quyền. Tài khoản có `scope` khác `all` không có `user.read`, `user.write`, `role.write`, kể cả khi vai trò có.' } })] },
   },
   paths: {
     '/auth/login': {
@@ -403,7 +444,7 @@ const assistant = {
   },
 }
 
-const AUDITED = ['branches', 'departments', 'positions', 'employees', 'users', 'roles', 'devices', 'device_user_mappings', 'holidays', 'approval_flows', 'attendance_periods']
+const AUDITED = ['branches', 'departments', 'positions', 'employees', 'teams', 'users', 'roles', 'devices', 'device_user_mappings', 'holidays', 'approval_flows', 'attendance_periods']
 const VIAS = ['user', 'assistant']
 const auditOp = (summary, extra) => ({ tags: ['Nhật ký thao tác'], 'x-apidog-folder': 'Access/Nhật ký thao tác', summary, ...extra })
 const auditLogs = {
@@ -440,7 +481,7 @@ const auditLogs = {
 
 // ---- Output ----
 
-const MODULES = [auth, branches, departments, positions, employees, devices, mappings, users, roles, holidays, periods, flows, assistant, auditLogs]
+const MODULES = [auth, branches, departments, teams, positions, employees, devices, mappings, users, roles, holidays, periods, flows, assistant, auditLogs]
 
 const document = (title, modules) => ({
   openapi: '3.0.3',

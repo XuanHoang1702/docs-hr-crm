@@ -5,7 +5,7 @@
 | File | Nội dung |
 |---|---|
 | `auth.json` | Đăng nhập, làm mới token, đăng xuất, tài khoản đang dùng |
-| `branches.json`, `departments.json`, `positions.json` | Chi nhánh, phòng ban, chức danh |
+| `branches.json`, `departments.json`, `teams.json`, `positions.json` | Chi nhánh, phòng ban, nhóm, chức danh |
 | `employees.json` | Nhân viên, cho nghỉ việc |
 | `devices.json`, `device-user-mappings.json` | Máy chấm công, gán mã trên máy |
 | `users.json` | Tài khoản |
@@ -14,7 +14,7 @@
 | `approval-flows.json` | Luồng duyệt đơn |
 | `hr-crm.all.json` | Tất cả các file trên gộp lại |
 
-Mỗi file tự đủ (không tham chiếu sang file khác), nên import riêng từng file hay chỉ import `hr-crm.all.json` đều được. Các schema dùng chung (`Reference`, `Pagination`, `Error`) lặp lại giống hệt nhau trong mọi file; khi Apidog hỏi về schema trùng tên, chọn ghi đè.
+Mỗi file tự đủ (không tham chiếu sang file khác), nên import riêng từng file hay chỉ import `hr-crm.all.json` đều được. Các schema dùng chung (`Reference`, `Account`, `Pagination`, `Error`) lặp lại giống hệt nhau trong mọi file; khi Apidog hỏi về schema trùng tên, chọn ghi đè.
 
 ## Import vào Apidog
 
