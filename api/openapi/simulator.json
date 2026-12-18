@@ -34,7 +34,7 @@
         "x-apidog-folder": "Attendance/Máy chấm công giả lập",
         "summary": "Chấm công giả lập cho một nhân viên",
         "operationId": "simulatePunch",
-        "description": "Quyền: `punch.import`. Chỉ có ở máy dev và server thử (`PUNCH_SIMULATOR=true`); production trả 404. Lần đầu tạo máy ảo `SIM-<mã chi nhánh>` và gán mã nhân viên lên máy (ghi nhật ký), rồi ghi lượt chấm qua cùng đường nhận lượt chấm như máy thật (`source` = push). Trùng đúng thời điểm trả 409; thời điểm ở tương lai, quá 62 ngày, nhân viên đã nghỉ hoặc chưa vào làm trả 400.",
+        "description": "Quyền: `punch.import`. Chỉ có ở máy dev và server thử (`PUNCH_SIMULATOR=true`); production trả 404. Chấm ở máy ảo của chi nhánh nhân viên, hoặc của chi nhánh `branch_id` (người được điều đi hỗ trợ chấm ở nơi nhận). Lần đầu tạo máy ảo `SIM-<mã chi nhánh>` và gán mã nhân viên lên máy (ghi nhật ký), rồi ghi lượt chấm qua cùng đường nhận lượt chấm như máy thật (`source` = push). Trùng đúng thời điểm trả 409; thời điểm ở tương lai, quá 62 ngày, nhân viên đã nghỉ hoặc chưa vào làm, `branch_id` không tồn tại hoặc tạm ngừng trả 400.",
         "requestBody": {
           "required": true,
           "content": {
@@ -62,6 +62,11 @@
                       "password",
                       "other"
                     ]
+                  },
+                  "branch_id": {
+                    "type": "string",
+                    "description": "Chi nhánh có máy ảo nhận lượt chấm; mặc định là chi nhánh của nhân viên. Phải tồn tại và đang hoạt động.",
+                    "format": "uuid"
                   }
                 },
                 "required": [
@@ -269,6 +274,99 @@
                   "status": 400,
                   "code": "COMMON_BAD_REQUEST",
                   "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/simulator/watch": {
+      "post": {
+        "tags": [
+          "Máy chấm công giả lập"
+        ],
+        "x-apidog-folder": "Attendance/Máy chấm công giả lập",
+        "summary": "Chạy ngay một lượt tác vụ theo dõi chấm công",
+        "operationId": "runAttendanceWatch",
+        "description": "Quyền: `punch.import`. Chỉ có ở máy dev và server thử. Không có body. Chạy ngay một lượt tác vụ theo dõi: báo trễ, báo vắng, tự xin người cho đơn vị thiếu người, ghi người được điều đã đến, cho yêu cầu quá hạn hết hạn. Chạy được cả khi tác vụ nền tắt (`ATTENDANCE_WATCH`). Việc nào đã làm trong ngày thì không làm lại. Chi tiết: docs/api/dispatch.md.",
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WatchSummary"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -566,6 +664,63 @@
           "punches",
           "duplicates",
           "absent"
+        ],
+        "additionalProperties": false
+      },
+      "WatchSummary": {
+        "type": "object",
+        "properties": {
+          "branches": {
+            "type": "integer",
+            "description": "Số chi nhánh được theo dõi: đang hoạt động, có máy push hoặc pull đang bật.",
+            "minimum": 0,
+            "example": 1
+          },
+          "notifications": {
+            "type": "integer",
+            "description": "Số thông báo đã gửi về trễ, vắng, yêu cầu hệ thống tự tạo và yêu cầu hết hạn.",
+            "minimum": 0,
+            "example": 1
+          },
+          "requests_created": {
+            "type": "integer",
+            "description": "Số yêu cầu hỗ trợ hệ thống tự tạo.",
+            "minimum": 0,
+            "example": 1
+          },
+          "requests_adjusted": {
+            "type": "integer",
+            "description": "Số yêu cầu tự tạo được sửa lại headcount.",
+            "minimum": 0,
+            "example": 1
+          },
+          "requests_cancelled": {
+            "type": "integer",
+            "description": "Số yêu cầu tự tạo bị hệ thống tự huỷ vì đơn vị đã đủ người.",
+            "minimum": 0,
+            "example": 1
+          },
+          "requests_expired": {
+            "type": "integer",
+            "description": "Số yêu cầu hết hạn.",
+            "minimum": 0,
+            "example": 1
+          },
+          "arrivals": {
+            "type": "integer",
+            "description": "Số người được điều được ghi đã đến nhờ lượt chấm ở chi nhánh nhận.",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": [
+          "branches",
+          "notifications",
+          "requests_created",
+          "requests_adjusted",
+          "requests_cancelled",
+          "requests_expired",
+          "arrivals"
         ],
         "additionalProperties": false
       }

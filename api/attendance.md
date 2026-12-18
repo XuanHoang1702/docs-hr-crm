@@ -12,8 +12,8 @@ Bảng: `holidays`, `raw_punches`, `attendance_periods`, `attendance_days`, `tim
 | CRUD | `/attendance-periods` | HR, AD | **Đã có.** Kỳ công: tạo với `name`, `start_date`, `end_date`; kỳ mới ở trạng thái `open`. Hai kỳ chồng ngày trả 409. Chỉ kỳ `open` mới sửa hoặc xoá được (kỳ khác trả 409); `DELETE` là xoá mềm (ghi `deleted_at`), và trả 409 nếu kỳ đã có ngày công hoặc bảng công. Lọc `?status=`, `?year=` (kỳ có ngày trong năm đó), `?q=` (tên) |
 | POST | `/punches/import` | HR, AD | Tải file của một máy. Server lưu lại file gốc, ghi lượt chấm và trả ngay kết quả đếm |
 | GET | `/punches` | NV xem của mình; TP phòng ban mình; QL, HR, AD | **Đã có.** Lượt chấm thô như máy gửi, mới nhất trước. `?from=&to=` bắt buộc, cách nhau tối đa 62 ngày (ngày tại chi nhánh của máy); lọc `?branch_id=` (chi nhánh của máy), `?employee_id=`; phân trang. Thu hẹp theo nhân viên trong phạm vi của tài khoản; lượt chấm chưa gán nhân viên chỉ phạm vi `all` thấy. Xem [Lượt chấm](#lượt-chấm) |
-| GET | `/attendance/today` | NV chỉ mình; TP, QL, HR, AD | **Đã có.** Bảng chấm công trong ngày của một chi nhánh. Xem [Bảng "Hôm nay"](#bảng-hôm-nay) |
-| POST | `/simulator/punches`, `/simulator/days` | HR, AD | **Đã có, chỉ máy dev và server thử.** Máy chấm công giả lập. Xem [Máy chấm công giả lập](#máy-chấm-công-giả-lập) |
+| GET | `/attendance/today` | NV chỉ mình; TP, QL, HR, AD | **Đã có.** Bảng chấm công trong ngày của một chi nhánh, kèm người được điều đi, điều đến và số người từng phòng ban so với mức tối thiểu. Xem [Bảng "Hôm nay"](#bảng-hôm-nay) |
+| POST | `/simulator/punches`, `/simulator/days`, `/simulator/watch` | HR, AD | **Đã có, chỉ máy dev và server thử.** Máy chấm công giả lập, và nút chạy ngay tác vụ theo dõi chấm công. Xem [Máy chấm công giả lập](#máy-chấm-công-giả-lập) |
 | GET | `/punches/unmapped` | HR, AD | Lượt chấm chưa biết của ai, gom theo máy và mã |
 | GET | `/attendance-days` | NV xem của mình; QL, HR, AD | Lọc `?branch_id=&employee_id=&from=&to=&is_exception=` |
 | GET | `/attendance-days/:id` | như trên | Kèm lượt chấm vào, ra và các đơn đã áp |
@@ -105,14 +105,48 @@ Lúc ra (`departure`): `none` khi chưa chấm; `working` khi mới chấm vào 
   "rows": [{ "employee": { "id": "…", "code": "SKIN0001", "name": "Nguyễn Mai Anh" },
              "department": { "id": "…", "code": "SKIN", "name": "Chăm sóc da" },
              "check_in_at": "2026-12-18T02:21:00Z", "check_out_at": null, "punch_count": 1,
-             "arrival": "late", "late_minutes": 21, "departure": "working", "early_leave_minutes": 0 }] }
+             "arrival": "late", "late_minutes": 21, "departure": "working", "early_leave_minutes": 0,
+             "support": null }],
+  "staffing": [{ "department": { "id": "…", "code": "SKIN", "name": "Chăm sóc da" }, "min_staff": 3,
+                 "expected": 6, "absent": 2, "lent_out": 1, "borrowed": 1, "available": 4, "shortfall": 0,
+                 "request": { "id": "…", "headcount": 1, "assigned": 1, "status": "filled" } }] }
 ```
 
 `absent_after_minutes` là của từng chi nhánh, sửa ở `PATCH /branches/:id`.
 
+**Người được điều đi hỗ trợ** ([dispatch.md](dispatch.md#điều-động)): mỗi dòng có `support`, là `null` hoặc `{ "direction": "out" | "in", "branch": { id, code, name } }`.
+
+- `out`: người của chi nhánh được điều đi chi nhánh khác ngày đó; `branch` là nơi họ đến giúp. Dòng vẫn nằm trên bảng của chi nhánh mình.
+- `in`: người chi nhánh khác được điều đến giúp; `branch` là nơi họ từ đó đến. Họ có thêm một dòng trên bảng của chi nhánh nhận, sau các dòng của chi nhánh, và được đếm trong `summary`. Trạng thái lúc vào tính theo lượt chấm của họ trong ngày, ở bất kỳ máy nào.
+- Nhân viên (phạm vi `own`) chỉ thấy `out` của chính mình.
+
+**Số người từng phòng ban** (`staffing`): mỗi phòng ban có mức tối thiểu ở chi nhánh, hoặc có người trên bảng, một dòng, xếp theo mã phòng ban; chỉ phòng ban trong phạm vi xem (TP chỉ phòng ban mình; lọc `department_id` thì chỉ phòng ban đó). Phạm vi `own` nhận `[]`.
+
+- `available` = `expected` − `lent_out` − `absent` + `borrowed`; `shortfall` = max(0, `min_staff` − `available`).
+- `min_staff` là 0 khi phòng ban không có mức tối thiểu. Ngày nghỉ hay ngày lễ: mọi số đếm và `shortfall` là 0.
+- `request` là yêu cầu hỗ trợ mới nhất của đơn vị trong ngày còn `open`, `partially_filled` hoặc `filled`, hoặc `null`.
+
+Ý nghĩa từng trường ở [Số người của đơn vị trong ngày](dispatch.md#số-người-của-đơn-vị-trong-ngày).
+
 ## Máy chấm công giả lập
 
-Để thử các màn chấm công khi chưa có máy thật. Chỉ có khi API chạy với `PUNCH_SIMULATOR=true` (mặc định bật ở `docker-compose.yml` cho máy dev); `docker-compose.prod.yml` luôn tắt, nên ở production hai đường dẫn này trả 404. Cần quyền `punch.import`.
+Để thử các màn chấm công khi chưa có máy thật. Chỉ có khi API chạy với `PUNCH_SIMULATOR=true` (mặc định bật ở `docker-compose.yml` cho máy dev); `docker-compose.prod.yml` luôn tắt, nên ở production ba đường dẫn này trả 404. Cần quyền `punch.import`.
 
-- `POST /simulator/punches` `{ employee_id, punched_at?, verify_type? }`: chấm cho một nhân viên, mặc định là bây giờ. Lần đầu, server tạo máy ảo `SIM-<mã chi nhánh>` cho chi nhánh của nhân viên và gán mã nhân viên lên máy đó (cả hai ghi nhật ký), rồi ghi lượt chấm qua cùng đường nhận như máy thật. Trả lượt chấm vừa ghi (201). Trùng thời điểm trả 409; thời điểm ở tương lai hoặc quá 62 ngày, nhân viên đã nghỉ hoặc chưa vào làm trả 400.
+- `POST /simulator/punches` `{ employee_id, punched_at?, verify_type?, branch_id? }`: chấm cho một nhân viên, mặc định là bây giờ, ở máy ảo của chi nhánh nhân viên. `branch_id` là chi nhánh khác có máy ảo nhận lượt chấm, để thử người được điều đi hỗ trợ chấm công ở nơi nhận; chi nhánh không tồn tại hoặc đang tạm ngừng trả 400 `branch_id does not exist, or the branch is inactive`. Lần đầu, server tạo máy ảo `SIM-<mã chi nhánh>` cho chi nhánh đó và gán mã nhân viên lên máy (cả hai ghi nhật ký), rồi ghi lượt chấm qua cùng đường nhận như máy thật. Trả lượt chấm vừa ghi (201). Trùng thời điểm trả 409; thời điểm ở tương lai hoặc quá 62 ngày, nhân viên đã nghỉ hoặc chưa vào làm trả 400.
 - `POST /simulator/days` `{ branch_id, date }`: sinh một ngày cho mọi người phải làm của chi nhánh: khoảng 70% đúng giờ, 20% trễ, 10% vắng; giờ ra có người về sớm, có người quên chấm ra. Chỉ ghi các lượt đã tới giờ. Cùng chi nhánh, cùng ngày luôn sinh đúng các lượt đó, nên bấm lại sau vài giờ chỉ thêm các lượt mới tới giờ (`duplicates` đếm các lượt đã có). Trả `{ employees, punches, duplicates, absent }`. Ngày ở tương lai, quá 62 ngày hoặc không phải ngày làm việc trả 400.
+- `POST /simulator/watch`, không có body: chạy ngay một lượt [tác vụ theo dõi chấm công](dispatch.md#tác-vụ-theo-dõi-chấm-công) (báo trễ, vắng, tự xin người, ghi người được điều đã đến, cho yêu cầu quá hạn hết hạn), để thử mà không phải chờ lượt chạy kế tiếp. Chạy được cả khi tác vụ nền đang tắt (`ATTENDANCE_WATCH` không bật). Việc nào đã làm trong ngày thì không làm lại, nên bấm nhiều lần không gửi trùng thông báo. Trả 200:
+
+  ```json
+  { "branches": 3, "notifications": 4, "requests_created": 1, "requests_adjusted": 0,
+    "requests_cancelled": 0, "requests_expired": 0, "arrivals": 0 }
+  ```
+
+  | Trường | Ý nghĩa |
+  |---|---|
+  | `branches` | Số chi nhánh được theo dõi (đang hoạt động, có máy `push` hoặc `pull` đang bật) |
+  | `notifications` | Số thông báo đã gửi về trễ, vắng, yêu cầu hệ thống tự tạo và yêu cầu hết hạn |
+  | `requests_created` | Số yêu cầu hỗ trợ hệ thống tự tạo |
+  | `requests_adjusted` | Số yêu cầu tự tạo được sửa lại `headcount` |
+  | `requests_cancelled` | Số yêu cầu tự tạo bị hệ thống tự huỷ vì đơn vị đã đủ người |
+  | `requests_expired` | Số yêu cầu hết hạn |
+  | `arrivals` | Số người được điều được ghi đã đến nhờ lượt chấm ở chi nhánh nhận |

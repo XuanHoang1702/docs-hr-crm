@@ -1,0 +1,1625 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "HR CRM – Yêu cầu hỗ trợ",
+    "version": "0.1.0",
+    "description": "API nhân sự và chấm công. Hệ thống chỉ xoá mềm: DELETE ghi deleted_at, không dòng nào bị xoá khỏi database. Mọi response theo khuôn { success, status, data } (danh sách thêm pagination); lỗi theo khuôn { success, status, code, message }. Chi tiết: docs/api/."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8081/api/v1",
+      "description": "Backend chạy bằng docker compose (API_PORT trong hr_crm_be/.env)"
+    },
+    {
+      "url": "http://localhost:5173/api/v1",
+      "description": "Qua proxy của frontend (npm run dev)"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Yêu cầu hỗ trợ"
+    }
+  ],
+  "paths": {
+    "/support-requests": {
+      "get": {
+        "tags": [
+          "Yêu cầu hỗ trợ"
+        ],
+        "x-apidog-folder": "Dispatch/Yêu cầu hỗ trợ",
+        "summary": "Danh sách yêu cầu hỗ trợ",
+        "operationId": "listSupportRequest",
+        "description": "Quyền: `support_request.read` để xem, `support_request.write` để tạo, sửa, xoá. Mới nhất trước theo work_date, rồi theo lúc tạo. Phạm vi `all`, `branch` thấy mọi yêu cầu; `department` (trưởng phòng) thấy yêu cầu của phòng ban mình ở mọi chi nhánh; `own` trả 403.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "partially_filled",
+                "filled",
+                "completed",
+                "expired",
+                "cancelled"
+              ]
+            },
+            "description": "Lọc theo trạng thái."
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Chi nhánh cần người."
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Phòng ban cần người. Trưởng phòng lọc phòng ban khác trả 403."
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "work_date từ ngày này."
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "work_date đến hết ngày này."
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "outgoing",
+                "incoming"
+              ]
+            },
+            "description": "outgoing: yêu cầu của nơi mình (đơn vị mình với trưởng phòng, chi nhánh mình với Tổng quản lý; kèm branch_id khác trả 403). incoming: yêu cầu của các chi nhánh khác mà mình có thể cho người. Tài khoản phạm vi `all` gửi trả 400."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "description": "Trang, từ 1."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "description": "Số dòng mỗi trang, tối đa 100."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SupportRequest"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data",
+                    "pagination"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Yêu cầu hỗ trợ"
+        ],
+        "x-apidog-folder": "Dispatch/Yêu cầu hỗ trợ",
+        "summary": "Tạo yêu cầu hỗ trợ",
+        "operationId": "createSupportRequest",
+        "description": "Quyền: `support_request.read` để xem, `support_request.write` để tạo, sửa, xoá. `origin` là manual. Đơn vị ngoài phạm vi ghi trả 403 (trưởng phòng chỉ xin cho đơn vị mình). Hệ thống báo `support_requested` cho trưởng phòng cùng phòng ban ở các chi nhánh khác, trưởng phòng và Tổng quản lý bên cần người.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branch_id": {
+                    "type": "string",
+                    "description": "Chi nhánh cần người, phải tồn tại và đang hoạt động. Trưởng phòng bỏ trống: chi nhánh mình; tài khoản khác bắt buộc.",
+                    "format": "uuid"
+                  },
+                  "department_id": {
+                    "type": "string",
+                    "description": "Phòng ban cần người, phải tồn tại và đang hoạt động. Trưởng phòng bỏ trống: phòng ban mình; tài khoản khác bắt buộc.",
+                    "format": "uuid"
+                  },
+                  "work_date": {
+                    "type": "string",
+                    "description": "Ngày làm việc của chi nhánh (không phải thứ nghỉ, không phải ngày lễ), từ hôm nay đến 14 ngày tới tại chi nhánh, và giờ làm của ngày đó chưa hết.",
+                    "format": "date",
+                    "example": "2026-12-07"
+                  },
+                  "headcount": {
+                    "type": "integer",
+                    "description": "Số người cần.",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "example": 2
+                  },
+                  "position_id": {
+                    "type": "string",
+                    "description": "Chức danh cần: của phòng ban hoặc dùng chung (400). Bỏ trống hay null: chức danh nào cũng được.",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Lý do.",
+                    "maxLength": 255,
+                    "example": "Hai kỹ thuật viên nghỉ ốm",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "work_date",
+                  "headcount"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 201
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SupportRequest"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trùng mã, đang được dùng, khoảng ngày chồng nhau, hoặc trạng thái hiện tại không cho phép. `message` nói rõ trường hợp nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 409,
+                  "code": "COMMON_CONFLICT",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/support-requests/{id}": {
+      "get": {
+        "tags": [
+          "Yêu cầu hỗ trợ"
+        ],
+        "x-apidog-folder": "Dispatch/Yêu cầu hỗ trợ",
+        "summary": "Xem một yêu cầu hỗ trợ",
+        "operationId": "getSupportRequest",
+        "description": "Quyền: `support_request.read` để xem, `support_request.write` để tạo, sửa, xoá. Ngoài phạm vi xem trả 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id công khai (uuid) của bản ghi."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SupportRequest"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không có bản ghi với id đó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 404,
+                  "code": "COMMON_NOT_FOUND",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Yêu cầu hỗ trợ"
+        ],
+        "x-apidog-folder": "Dispatch/Yêu cầu hỗ trợ",
+        "summary": "Sửa yêu cầu hỗ trợ",
+        "operationId": "updateSupportRequest",
+        "description": "Quyền: `support_request.read` để xem, `support_request.write` để tạo, sửa, xoá. Bên cần người. Chỉ khi yêu cầu đang `open` hoặc `partially_filled` (409 `the request no longer takes changes`). `headcount` không nhỏ hơn số người đã điều (409). Trạng thái tính lại. Từ lúc sửa tay, hệ thống thôi tự chỉnh, tự huỷ yêu cầu.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id công khai (uuid) của bản ghi."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "headcount": {
+                    "type": "integer",
+                    "description": "Số người cần.",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "example": 2
+                  },
+                  "position_id": {
+                    "type": "string",
+                    "description": "Chức danh cần: của phòng ban hoặc dùng chung (400). Bỏ trống hay null: chức danh nào cũng được.",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Lý do.",
+                    "maxLength": 255,
+                    "example": "Hai kỹ thuật viên nghỉ ốm",
+                    "nullable": true
+                  }
+                },
+                "description": "Chỉ gửi trường cần đổi. Trường được phép trống thì gửi null để xoá giá trị."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SupportRequest"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không có bản ghi với id đó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 404,
+                  "code": "COMMON_NOT_FOUND",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trùng mã, đang được dùng, khoảng ngày chồng nhau, hoặc trạng thái hiện tại không cho phép. `message` nói rõ trường hợp nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 409,
+                  "code": "COMMON_CONFLICT",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Yêu cầu hỗ trợ"
+        ],
+        "x-apidog-folder": "Dispatch/Yêu cầu hỗ trợ",
+        "summary": "Xoá yêu cầu hỗ trợ",
+        "operationId": "deleteSupportRequest",
+        "description": "Quyền: `support_request.read` để xem, `support_request.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Ở trạng thái nào cũng được, nhưng còn người được điều thì trả 409 (`people are assigned to the request`): huỷ trước. Yêu cầu hệ thống tự tạo bị xoá thì hôm đó không tạo lại.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id công khai (uuid) của bản ghi."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SupportRequest"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không có bản ghi với id đó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 404,
+                  "code": "COMMON_NOT_FOUND",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trùng mã, đang được dùng, khoảng ngày chồng nhau, hoặc trạng thái hiện tại không cho phép. `message` nói rõ trường hợp nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 409,
+                  "code": "COMMON_CONFLICT",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/support-requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Yêu cầu hỗ trợ"
+        ],
+        "x-apidog-folder": "Dispatch/Yêu cầu hỗ trợ",
+        "summary": "Huỷ yêu cầu hỗ trợ",
+        "operationId": "cancelSupportRequest",
+        "description": "Quyền: `support_request.write`, bên cần người. Body là JSON: gửi {} khi không ghi lý do. Huỷ được yêu cầu `open`, `partially_filled`, `filled` khi chưa ai đến; yêu cầu đã kết thúc (`completed`, `expired`, `cancelled`) hoặc đã có người đến trả 409. Người đã điều được rút về. Hệ thống báo `support_cancelled`. Yêu cầu tự tạo bị huỷ thì hôm đó không tạo lại.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id công khai (uuid) của bản ghi."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "description": "Lý do huỷ.",
+                    "maxLength": 255,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SupportRequest"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không có bản ghi với id đó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 404,
+                  "code": "COMMON_NOT_FOUND",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trùng mã, đang được dùng, khoảng ngày chồng nhau, hoặc trạng thái hiện tại không cho phép. `message` nói rõ trường hợp nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 409,
+                  "code": "COMMON_CONFLICT",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/support-requests/{id}/suggestions": {
+      "get": {
+        "tags": [
+          "Yêu cầu hỗ trợ"
+        ],
+        "x-apidog-folder": "Dispatch/Yêu cầu hỗ trợ",
+        "summary": "Người có thể cho đi",
+        "operationId": "getSupportSuggestions",
+        "description": "Quyền: `support_request.read`. Người của phòng ban yêu cầu ở một chi nhánh khác: có trên bảng ngày work_date, không absent, not_arrived hay day_off, chưa được điều đi đâu trong ngày, đúng chức danh nếu yêu cầu có ghi. Kèm số người chi nhánh đó cho đi được mà vẫn giữ mức tối thiểu.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Id công khai (uuid) của bản ghi."
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Chi nhánh cho người. Trưởng phòng, Tổng quản lý luôn là chi nhánh mình (gửi khác trả 403); tài khoản phạm vi `all` bắt buộc. Không được là chi nhánh cần người (400)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Suggestions"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không có bản ghi với id đó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 404,
+                  "code": "COMMON_NOT_FOUND",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "access_token từ /auth/login."
+      }
+    },
+    "schemas": {
+      "Reference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "Q7"
+          },
+          "name": {
+            "type": "string",
+            "example": "Aura Quận 7"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nguyễn Thị Mai Anh"
+          },
+          "email": {
+            "type": "string",
+            "example": "maianh@example.com"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "Bản rút gọn của một tài khoản mà bản ghi khác trỏ tới."
+      },
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "description": "Trang hiện tại, từ 1.",
+            "example": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "description": "Số dòng mỗi trang.",
+            "example": 20
+          },
+          "total": {
+            "type": "integer",
+            "description": "Tổng số dòng khớp bộ lọc.",
+            "example": 3
+          }
+        },
+        "required": [
+          "page",
+          "page_size",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "description": "Mã HTTP.",
+            "example": 400
+          },
+          "code": {
+            "type": "string",
+            "description": "Mã lỗi; client rẽ nhánh theo trường này.",
+            "example": "COMMON_BAD_REQUEST"
+          },
+          "message": {
+            "type": "string",
+            "description": "Mô tả cho lập trình viên, tiếng Anh.",
+            "example": "name is required"
+          }
+        },
+        "required": [
+          "success",
+          "status",
+          "code",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branch": {
+            "$ref": "#/components/schemas/Reference",
+            "description": "Chi nhánh cần người."
+          },
+          "department": {
+            "$ref": "#/components/schemas/Reference",
+            "description": "Phòng ban cần người."
+          },
+          "position": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              }
+            ],
+            "nullable": true,
+            "description": "Chức danh cần; null: chức danh nào của phòng ban cũng được."
+          },
+          "work_date": {
+            "type": "string",
+            "description": "Ngày cần người.",
+            "format": "date",
+            "example": "2026-12-07"
+          },
+          "headcount": {
+            "type": "integer",
+            "description": "Số người cần.",
+            "minimum": 1,
+            "maximum": 20,
+            "example": 2
+          },
+          "assigned": {
+            "type": "integer",
+            "description": "Số người đang được điều tới (chưa bị rút).",
+            "minimum": 0,
+            "example": 1
+          },
+          "arrived": {
+            "type": "integer",
+            "description": "Số người trong đó đã đến.",
+            "minimum": 0,
+            "example": 1
+          },
+          "reason": {
+            "type": "string",
+            "description": "Lý do.",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "open: chưa ai được điều. partially_filled: đã điều một phần. filled: đủ người. completed: đủ người và mọi người đã đến. expired: tới expires_at mà chưa đủ người; người đã điều vẫn đi. cancelled: đã huỷ. Ba trạng thái cuối là đã kết thúc.",
+            "enum": [
+              "open",
+              "partially_filled",
+              "filled",
+              "completed",
+              "expired",
+              "cancelled"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "description": "manual: người tạo. auto: hệ thống tự tạo khi đơn vị thiếu người.",
+            "enum": [
+              "manual",
+              "auto"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "Lúc hết hạn chờ: support_wait_minutes của chi nhánh cần người, tính từ lúc tạo, hoặc từ giờ bắt đầu làm của ngày work_date nếu xin trước cho ngày sau; không quá giờ kết thúc làm việc của ngày work_date. Quá lúc này yêu cầu không nhận thêm người.",
+            "format": "date-time",
+            "example": "2026-12-07T06:50:31.519896Z"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-07T06:50:31.519896Z"
+          },
+          "created_by": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Account"
+              }
+            ],
+            "nullable": true,
+            "description": "Tài khoản tạo; null khi hệ thống tự tạo hoặc tài khoản đó đã bị xoá."
+          },
+          "cancel_reason": {
+            "type": "string",
+            "description": "Lý do huỷ; null khi chưa huỷ hoặc huỷ không ghi lý do.",
+            "nullable": true
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportAssignment"
+            },
+            "description": "Người đang được điều tới yêu cầu, theo thứ tự điều; người đã rút không có ở đây."
+          }
+        },
+        "required": [
+          "id",
+          "branch",
+          "department",
+          "position",
+          "work_date",
+          "headcount",
+          "assigned",
+          "arrived",
+          "reason",
+          "status",
+          "origin",
+          "expires_at",
+          "created_at",
+          "created_by",
+          "cancel_reason",
+          "assignments"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAssignment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Yêu cầu hỗ trợ.",
+            "format": "uuid"
+          },
+          "employee": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "from_branch": {
+            "$ref": "#/components/schemas/Reference",
+            "description": "Chi nhánh cho người."
+          },
+          "to_branch": {
+            "$ref": "#/components/schemas/Reference",
+            "description": "Chi nhánh cần người, của yêu cầu."
+          },
+          "department": {
+            "$ref": "#/components/schemas/Reference",
+            "description": "Phòng ban của yêu cầu."
+          },
+          "work_date": {
+            "type": "string",
+            "description": "Ngày của yêu cầu.",
+            "format": "date",
+            "example": "2026-12-07"
+          },
+          "assigned_by": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Account"
+              }
+            ],
+            "nullable": true,
+            "description": "Tài khoản đã cho người đi; null khi tài khoản đó đã bị xoá."
+          },
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-07T06:50:31.519896Z"
+          },
+          "arrived_at": {
+            "type": "string",
+            "description": "Lúc đến: lượt chấm đầu tiên ở máy của chi nhánh nhận trong ngày, hoặc lúc bên nhận xác nhận tay; null khi chưa đến.",
+            "format": "date-time",
+            "example": "2026-12-07T06:50:31.519896Z",
+            "nullable": true
+          },
+          "arrival_source": {
+            "type": "string",
+            "description": "punch: lượt chấm ở chi nhánh nhận. manual: bên nhận xác nhận tay. null khi chưa đến.",
+            "enum": [
+              "punch",
+              "manual"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "request_id",
+          "employee",
+          "from_branch",
+          "to_branch",
+          "department",
+          "work_date",
+          "assigned_by",
+          "assigned_at",
+          "arrived_at",
+          "arrival_source"
+        ],
+        "additionalProperties": false
+      },
+      "Suggestions": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/Reference",
+            "description": "Chi nhánh cho người."
+          },
+          "min_staff": {
+            "type": "integer",
+            "description": "Mức tối thiểu của phòng ban ở chi nhánh cho người; 0 khi không có.",
+            "minimum": 0,
+            "example": 1
+          },
+          "expected": {
+            "type": "integer",
+            "description": "Người của phòng ban ở chi nhánh cho người phải đi làm ngày work_date.",
+            "minimum": 0,
+            "example": 1
+          },
+          "available": {
+            "type": "integer",
+            "description": "expected − lent_out − absent + borrowed, như trên bảng \"Hôm nay\".",
+            "minimum": 0,
+            "example": 1
+          },
+          "can_lend": {
+            "type": "integer",
+            "description": "Số người cho đi được mà vẫn giữ mức tối thiểu: max(0, available − min_staff).",
+            "minimum": 0,
+            "example": 1
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedEmployee"
+            },
+            "description": "Ít đi hỗ trợ nhất trước, rồi theo tên. Có thể dài hơn can_lend."
+          }
+        },
+        "required": [
+          "branch",
+          "min_staff",
+          "expected",
+          "available",
+          "can_lend",
+          "employees"
+        ],
+        "additionalProperties": false
+      },
+      "SuggestedEmployee": {
+        "type": "object",
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "position": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              }
+            ],
+            "nullable": true,
+            "description": "null khi chưa có chức danh."
+          },
+          "arrival": {
+            "type": "string",
+            "description": "Trạng thái lúc vào ngày work_date; không bao giờ là absent, not_arrived hay day_off.",
+            "enum": [
+              "pending",
+              "on_time",
+              "late",
+              "not_arrived",
+              "absent",
+              "day_off"
+            ]
+          },
+          "recent_supports": {
+            "type": "integer",
+            "description": "Số lần được điều đi trong 30 ngày tính đến work_date.",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": [
+          "employee",
+          "position",
+          "arrival",
+          "recent_supports"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

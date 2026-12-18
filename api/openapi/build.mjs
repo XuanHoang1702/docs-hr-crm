@@ -105,14 +105,15 @@ const branchFields = {
   late_grace_minutes: int('Số phút được trễ mà không tính trễ.', { minimum: 0, example: 5 }),
   early_leave_grace_minutes: int('Số phút được về sớm mà không tính.', { minimum: 0, example: 0 }),
   absent_after_minutes: int('Quá bao nhiêu phút sau giờ bắt đầu mà chưa chấm vào thì coi là vắng (có thể nghỉ đột xuất). Phải lớn hơn late_grace_minutes.', { minimum: 1, maximum: 720, default: 60, example: 60 }),
+  support_wait_minutes: int('Yêu cầu hỗ trợ của chi nhánh chờ người bao nhiêu phút, tính từ lúc tạo, rồi hết hạn; không quá giờ kết thúc làm việc của ngày cần người.', { minimum: 15, maximum: 1440, default: 120, example: 120 }),
 }
-const { break_minutes: _break, work_weekdays: _weekdays, absent_after_minutes: _absent, ...branchSummaryFields } = branchFields
+const { break_minutes: _break, work_weekdays: _weekdays, absent_after_minutes: _absent, support_wait_minutes: _wait, ...branchSummaryFields } = branchFields
 const MANAGER = nullableRef('Account', 'Tổng quản lý: tài khoản chưa xoá có vai trò phạm vi `branch` gắn với chi nhánh này (mỗi chi nhánh nhiều nhất một); null khi chưa có. Chỉ đọc: gán bằng `role_id` và `branch_id` trên /users.')
 const branches = {
   file: 'branches', title: 'Chi nhánh',
   schemas: {
     Branch: object({ id: uuid(), ...branchFields, status: oneOf(ACTIVE), manager: MANAGER, created_at: instant(), updated_at: instant() }),
-    BranchSummary: { ...object({ id: uuid(), ...branchSummaryFields, status: oneOf(ACTIVE), manager: MANAGER }), description: 'Một dòng của danh sách. Nghỉ trưa, thứ làm việc, ngưỡng vắng và ngày tạo, ngày sửa có ở GET /branches/{id}.' },
+    BranchSummary: { ...object({ id: uuid(), ...branchSummaryFields, status: oneOf(ACTIVE), manager: MANAGER }), description: 'Một dòng của danh sách. Nghỉ trưa, thứ làm việc, ngưỡng vắng, thời gian chờ hỗ trợ và ngày tạo, ngày sửa có ở GET /branches/{id}.' },
   },
   paths: crud({
     path: '/branches', tag: 'Chi nhánh', folder: `${ORG}/Chi nhánh`, name: 'chi nhánh', schema: 'Branch', row: 'BranchSummary', resource: 'branch',
@@ -385,20 +386,38 @@ const attendanceToday = {
       late_minutes: count('Số phút trễ, tính từ giờ bắt đầu; 0 khi không trễ.'),
       departure: oneOf(DEPARTURE, 'none: chưa chấm. working: mới chấm vào, ngày chưa hết. left, left_early: theo lượt cuối, so với giờ kết thúc của chi nhánh nơi chấm. missing_out: chỉ chấm vào và ngày đã hết.'),
       early_leave_minutes: count('Số phút về sớm; 0 khi không về sớm.'),
+      support: nullableRef('SupportTag', 'Người được điều đi hỗ trợ trong ngày; null khi không.'),
     }),
+    SupportTag: object({
+      direction: oneOf(['out', 'in'], 'out: người của chi nhánh được điều đi chi nhánh khác. in: người chi nhánh khác được điều đến giúp; họ có thêm một dòng trên bảng của chi nhánh nhận, sau các dòng của chi nhánh.'),
+      branch: { ...ref('Reference'), description: 'Chi nhánh bên kia: nơi đến giúp (out) hoặc nơi từ đó đến (in).' },
+    }),
+    Staffing: { ...object({
+      department: ref('Reference'),
+      min_staff: count('Mức tối thiểu của phòng ban ở chi nhánh; 0 khi không có.'),
+      expected: count('Người của phòng ban phải đi làm ngày đó, kể cả người được điều đi.'),
+      absent: count('Người của phòng ban bị tính vắng, không tính người được điều đi.'),
+      lent_out: count('Người của phòng ban được điều đi chi nhánh khác.'),
+      borrowed: count('Người chi nhánh khác được điều đến giúp phòng ban.'),
+      available: count('expected − lent_out − absent + borrowed.'),
+      shortfall: count('max(0, min_staff − available): còn thiếu bao nhiêu người. 0 vào ngày nghỉ.'),
+      request: nullableRef('StaffingRequest', 'Yêu cầu hỗ trợ mới nhất của phòng ban ở chi nhánh trong ngày còn open, partially_filled hoặc filled; null khi không có.'),
+    }), description: 'Số người của một phòng ban tại chi nhánh trong ngày, so với mức tối thiểu. Ngày nghỉ hay ngày lễ: mọi số đếm là 0.' },
+    StaffingRequest: object({ id: uuid(), headcount: int('Số người cần.', { minimum: 1, maximum: 20, example: 2 }), assigned: count('Số người đang được điều tới.'), status: oneOf(['open', 'partially_filled', 'filled']) }),
     DayBoard: object({
       date: date('Ngày đang xem.'), branch: ref('Reference'), working_day: { type: 'boolean', description: 'Thứ làm việc của chi nhánh và không phải ngày lễ.' }, holiday: nullable(str('Tên ngày lễ.')),
       work_start_time: time('Giờ bắt đầu.', '09:00:00'), work_end_time: time('Giờ kết thúc.', '18:00:00'),
       late_grace_minutes: count(''), early_leave_grace_minutes: count(''), absent_after_minutes: count(''),
       summary: object({ expected: count('Số người phải làm (0 khi là ngày nghỉ).'), pending: count(''), on_time: count(''), late: count(''), not_arrived: count(''), absent: count(''), day_off: count('') }),
-      rows: { type: 'array', items: ref('PresenceRow'), description: 'Theo phòng ban, rồi họ tên.' },
+      rows: { type: 'array', items: ref('PresenceRow'), description: 'Theo phòng ban, rồi họ tên; người chi nhánh khác được điều đến (support.direction = in) nằm sau cùng.' },
+      staffing: { type: 'array', items: ref('Staffing'), description: 'Mỗi phòng ban có mức tối thiểu ở chi nhánh hoặc có người trên bảng một dòng, trong phạm vi xem, xếp theo mã phòng ban; [] với phạm vi `own`.' },
     }),
   },
   paths: {
     '/attendance/today': {
       get: {
         tags: ['Hôm nay'], 'x-apidog-folder': `${ATT}/Hôm nay`, summary: 'Bảng chấm công của một chi nhánh trong một ngày', operationId: 'getDayBoard',
-        description: 'Quyền: `attendance.read`. Ai phải làm (nhân viên đang làm, đã vào làm trước ngày đó), giờ vào, giờ ra và trạng thái từng người. Không phân trang. Tài khoản phạm vi `all` phải gửi `branch_id`; phạm vi `branch`, `department` luôn xem chi nhánh (và phòng ban) của mình, gửi nơi khác trả 403; phạm vi `own` chỉ thấy chính mình.',
+        description: 'Quyền: `attendance.read`. Ai phải làm (nhân viên đang làm, đã vào làm trước ngày đó), giờ vào, giờ ra và trạng thái từng người; người được điều đi, điều đến (`support`); số người từng phòng ban so với mức tối thiểu (`staffing`). Không phân trang. Tài khoản phạm vi `all` phải gửi `branch_id`; phạm vi `branch`, `department` luôn xem chi nhánh (và phòng ban) của mình, gửi nơi khác trả 403; phạm vi `own` chỉ thấy chính mình.',
         parameters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Chi nhánh.'), query('department_id', { type: 'string', format: 'uuid' }, 'Chỉ một phòng ban.'), query('date', { type: 'string', format: 'date' }, 'Mặc định là hôm nay tại chi nhánh.')],
         responses: { 200: envelope(200, ref('DayBoard')), ...failure(400, 401, 403, 429) },
       },
@@ -410,16 +429,25 @@ const SIMULATED_DAY = object({
   employees: count('Số người phải làm ngày đó.'), punches: count('Số lượt chấm vừa ghi.'),
   duplicates: count('Số lượt đã có từ lần chạy trước (cùng ngày luôn sinh cùng lượt chấm).'), absent: count('Số người được cho vắng.'),
 })
+const WATCH_SUMMARY = object({
+  branches: count('Số chi nhánh được theo dõi: đang hoạt động, có máy push hoặc pull đang bật.'),
+  notifications: count('Số thông báo đã gửi về trễ, vắng, yêu cầu hệ thống tự tạo và yêu cầu hết hạn.'),
+  requests_created: count('Số yêu cầu hỗ trợ hệ thống tự tạo.'),
+  requests_adjusted: count('Số yêu cầu tự tạo được sửa lại headcount.'),
+  requests_cancelled: count('Số yêu cầu tự tạo bị hệ thống tự huỷ vì đơn vị đã đủ người.'),
+  requests_expired: count('Số yêu cầu hết hạn.'),
+  arrivals: count('Số người được điều được ghi đã đến nhờ lượt chấm ở chi nhánh nhận.'),
+})
 const simOp = (summary, extra) => ({ tags: ['Máy chấm công giả lập'], 'x-apidog-folder': `${ATT}/Máy chấm công giả lập`, summary, ...extra })
 const simulator = {
   file: 'simulator', title: 'Máy chấm công giả lập',
-  schemas: { Punch: PUNCH, SimulatedDay: SIMULATED_DAY },
+  schemas: { Punch: PUNCH, SimulatedDay: SIMULATED_DAY, WatchSummary: WATCH_SUMMARY },
   paths: {
     '/simulator/punches': {
       post: simOp('Chấm công giả lập cho một nhân viên', {
         operationId: 'simulatePunch',
-        description: 'Quyền: `punch.import`. Chỉ có ở máy dev và server thử (`PUNCH_SIMULATOR=true`); production trả 404. Lần đầu tạo máy ảo `SIM-<mã chi nhánh>` và gán mã nhân viên lên máy (ghi nhật ký), rồi ghi lượt chấm qua cùng đường nhận lượt chấm như máy thật (`source` = push). Trùng đúng thời điểm trả 409; thời điểm ở tương lai, quá 62 ngày, nhân viên đã nghỉ hoặc chưa vào làm trả 400.',
-        requestBody: json(object({ employee_id: uuid(), punched_at: instant('Mặc định là bây giờ; làm tròn tới giây.'), verify_type: oneOf(VERIFY_TYPES.filter((t) => t !== 'manual'), 'Mặc định fingerprint.') }, ['employee_id'])),
+        description: 'Quyền: `punch.import`. Chỉ có ở máy dev và server thử (`PUNCH_SIMULATOR=true`); production trả 404. Chấm ở máy ảo của chi nhánh nhân viên, hoặc của chi nhánh `branch_id` (người được điều đi hỗ trợ chấm ở nơi nhận). Lần đầu tạo máy ảo `SIM-<mã chi nhánh>` và gán mã nhân viên lên máy (ghi nhật ký), rồi ghi lượt chấm qua cùng đường nhận lượt chấm như máy thật (`source` = push). Trùng đúng thời điểm trả 409; thời điểm ở tương lai, quá 62 ngày, nhân viên đã nghỉ hoặc chưa vào làm, `branch_id` không tồn tại hoặc tạm ngừng trả 400.',
+        requestBody: json(object({ employee_id: uuid(), punched_at: instant('Mặc định là bây giờ; làm tròn tới giây.'), verify_type: oneOf(VERIFY_TYPES.filter((t) => t !== 'manual'), 'Mặc định fingerprint.'), branch_id: uuid('Chi nhánh có máy ảo nhận lượt chấm; mặc định là chi nhánh của nhân viên. Phải tồn tại và đang hoạt động.') }, ['employee_id'])),
         responses: { 201: envelope(201, ref('Punch')), ...failure(400, 401, 403, 409, 429) },
       }),
     },
@@ -430,6 +458,220 @@ const simulator = {
         requestBody: json(object({ branch_id: uuid(), date: date('Ngày tại chi nhánh.') })),
         responses: { 201: envelope(201, ref('SimulatedDay')), ...failure(400, 401, 403, 429) },
       }),
+    },
+    '/simulator/watch': {
+      post: simOp('Chạy ngay một lượt tác vụ theo dõi chấm công', {
+        operationId: 'runAttendanceWatch',
+        description: 'Quyền: `punch.import`. Chỉ có ở máy dev và server thử. Không có body. Chạy ngay một lượt tác vụ theo dõi: báo trễ, báo vắng, tự xin người cho đơn vị thiếu người, ghi người được điều đã đến, cho yêu cầu quá hạn hết hạn. Chạy được cả khi tác vụ nền tắt (`ATTENDANCE_WATCH`). Việc nào đã làm trong ngày thì không làm lại. Chi tiết: docs/api/dispatch.md.',
+        responses: { 200: envelope(200, ref('WatchSummary')), ...failure(401, 403, 429) },
+      }),
+    },
+  },
+}
+
+// ---- Dispatch ----
+
+const DIS = 'Dispatch'
+const UUID_QUERY = { type: 'string', format: 'uuid' }
+
+const staffingRuleFields = {
+  branch_id: uuid('Chi nhánh, phải tồn tại và đang hoạt động (400).'),
+  department_id: uuid('Phòng ban, phải tồn tại và đang hoạt động (400).'),
+  min_staff: int('Số người ít nhất phòng ban cần có mặt ở chi nhánh mỗi ngày làm việc.', { minimum: 1, maximum: 500, example: 3 }),
+}
+const staffingRules = {
+  file: 'staffing-rules', title: 'Mức tối thiểu',
+  schemas: { StaffingRule: object({ id: uuid(), branch: ref('Reference'), department: ref('Reference'), min_staff: staffingRuleFields.min_staff }) },
+  paths: crud({
+    path: '/staffing-rules', tag: 'Mức tối thiểu', folder: `${DIS}/Mức tối thiểu`, name: 'mức tối thiểu', schema: 'StaffingRule', resource: 'staffing_rule',
+    create: object(staffingRuleFields),
+    update: object({ min_staff: staffingRuleFields.min_staff }),
+    filters: [query('branch_id', UUID_QUERY, 'Lọc theo chi nhánh. Ngoài phạm vi của tài khoản trả 403.'), query('department_id', UUID_QUERY, 'Lọc theo phòng ban. Trưởng phòng lọc phòng ban khác trả 403.')],
+    remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Luôn được: không gì trỏ tới dòng này. Phòng ban không còn mức tối thiểu thì coi như 0: hệ thống không tự xin người cho nó.',
+    notes: {
+      list: 'Xếp theo mã chi nhánh rồi mã phòng ban. Phạm vi `branch` chỉ thấy chi nhánh mình, `department` (trưởng phòng) chỉ thấy phòng ban mình ở chi nhánh mình, `own` trả 403.',
+      get: 'Ngoài phạm vi xem trả 404.',
+      create: 'Mỗi phòng ban ở mỗi chi nhánh một dòng: đã có trả 409 `the department already has a minimum at this branch`. Đơn vị ngoài phạm vi ghi của tài khoản trả 403 (trưởng phòng chỉ ghi đơn vị mình).',
+      update: 'Chỉ đổi được `min_staff`; chi nhánh và phòng ban của một dòng không đổi.',
+    },
+  }),
+}
+
+const SUPPORT_STATUS = ['open', 'partially_filled', 'filled', 'completed', 'expired', 'cancelled']
+const HEADCOUNT = int('Số người cần.', { minimum: 1, maximum: 20, example: 2 })
+const SUPPORT_ASSIGNMENT = object({
+  id: uuid(), request_id: uuid('Yêu cầu hỗ trợ.'),
+  employee: ref('Reference'),
+  from_branch: { ...ref('Reference'), description: 'Chi nhánh cho người.' },
+  to_branch: { ...ref('Reference'), description: 'Chi nhánh cần người, của yêu cầu.' },
+  department: { ...ref('Reference'), description: 'Phòng ban của yêu cầu.' },
+  work_date: date('Ngày của yêu cầu.'),
+  assigned_by: nullableRef('Account', 'Tài khoản đã cho người đi; null khi tài khoản đó đã bị xoá.'),
+  assigned_at: instant(),
+  arrived_at: nullable(instant('Lúc đến: lượt chấm đầu tiên ở máy của chi nhánh nhận trong ngày, hoặc lúc bên nhận xác nhận tay; null khi chưa đến.')),
+  arrival_source: nullable(oneOf(['punch', 'manual'], 'punch: lượt chấm ở chi nhánh nhận. manual: bên nhận xác nhận tay. null khi chưa đến.')),
+})
+const SUPPORT_REQUEST = object({
+  id: uuid(),
+  branch: { ...ref('Reference'), description: 'Chi nhánh cần người.' },
+  department: { ...ref('Reference'), description: 'Phòng ban cần người.' },
+  position: nullableRef('Reference', 'Chức danh cần; null: chức danh nào của phòng ban cũng được.'),
+  work_date: date('Ngày cần người.'),
+  headcount: HEADCOUNT,
+  assigned: count('Số người đang được điều tới (chưa bị rút).'),
+  arrived: count('Số người trong đó đã đến.'),
+  reason: nullable(str('Lý do.')),
+  status: oneOf(SUPPORT_STATUS, 'open: chưa ai được điều. partially_filled: đã điều một phần. filled: đủ người. completed: đủ người và mọi người đã đến. expired: tới expires_at mà chưa đủ người; người đã điều vẫn đi. cancelled: đã huỷ. Ba trạng thái cuối là đã kết thúc.'),
+  origin: oneOf(['manual', 'auto'], 'manual: người tạo. auto: hệ thống tự tạo khi đơn vị thiếu người.'),
+  expires_at: instant('Lúc hết hạn chờ: support_wait_minutes của chi nhánh cần người, tính từ lúc tạo, hoặc từ giờ bắt đầu làm của ngày work_date nếu xin trước cho ngày sau; không quá giờ kết thúc làm việc của ngày work_date. Quá lúc này yêu cầu không nhận thêm người.'),
+  created_at: instant(),
+  created_by: nullableRef('Account', 'Tài khoản tạo; null khi hệ thống tự tạo hoặc tài khoản đó đã bị xoá.'),
+  cancel_reason: nullable(str('Lý do huỷ; null khi chưa huỷ hoặc huỷ không ghi lý do.')),
+  assignments: { type: 'array', items: ref('SupportAssignment'), description: 'Người đang được điều tới yêu cầu, theo thứ tự điều; người đã rút không có ở đây.' },
+})
+const supportRequestFields = {
+  branch_id: uuid('Chi nhánh cần người, phải tồn tại và đang hoạt động. Trưởng phòng bỏ trống: chi nhánh mình; tài khoản khác bắt buộc.'),
+  department_id: uuid('Phòng ban cần người, phải tồn tại và đang hoạt động. Trưởng phòng bỏ trống: phòng ban mình; tài khoản khác bắt buộc.'),
+  work_date: date('Ngày làm việc của chi nhánh (không phải thứ nghỉ, không phải ngày lễ), từ hôm nay đến 14 ngày tới tại chi nhánh, và giờ làm của ngày đó chưa hết.'),
+  headcount: HEADCOUNT,
+  position_id: nullable(uuid('Chức danh cần: của phòng ban hoặc dùng chung (400). Bỏ trống hay null: chức danh nào cũng được.')),
+  reason: nullable(text('Lý do.', 'Hai kỹ thuật viên nghỉ ốm')),
+}
+const supportOp = (summary, extra) => ({ tags: ['Yêu cầu hỗ trợ'], 'x-apidog-folder': `${DIS}/Yêu cầu hỗ trợ`, summary, ...extra })
+const supportRequests = {
+  file: 'support-requests', title: 'Yêu cầu hỗ trợ',
+  schemas: {
+    SupportRequest: SUPPORT_REQUEST,
+    SupportAssignment: SUPPORT_ASSIGNMENT,
+    Suggestions: object({
+      branch: { ...ref('Reference'), description: 'Chi nhánh cho người.' },
+      min_staff: count('Mức tối thiểu của phòng ban ở chi nhánh cho người; 0 khi không có.'),
+      expected: count('Người của phòng ban ở chi nhánh cho người phải đi làm ngày work_date.'),
+      available: count('expected − lent_out − absent + borrowed, như trên bảng "Hôm nay".'),
+      can_lend: count('Số người cho đi được mà vẫn giữ mức tối thiểu: max(0, available − min_staff).'),
+      employees: { type: 'array', items: ref('SuggestedEmployee'), description: 'Ít đi hỗ trợ nhất trước, rồi theo tên. Có thể dài hơn can_lend.' },
+    }),
+    SuggestedEmployee: object({
+      employee: ref('Reference'),
+      position: nullableRef('Reference', 'null khi chưa có chức danh.'),
+      arrival: oneOf(ARRIVAL, 'Trạng thái lúc vào ngày work_date; không bao giờ là absent, not_arrived hay day_off.'),
+      recent_supports: count('Số lần được điều đi trong 30 ngày tính đến work_date.'),
+    }),
+  },
+  paths: {
+    ...crud({
+      path: '/support-requests', tag: 'Yêu cầu hỗ trợ', folder: `${DIS}/Yêu cầu hỗ trợ`, name: 'yêu cầu hỗ trợ', schema: 'SupportRequest', resource: 'support_request',
+      create: object(supportRequestFields, ['work_date', 'headcount']),
+      update: partial(object({ headcount: HEADCOUNT, position_id: supportRequestFields.position_id, reason: supportRequestFields.reason })),
+      filters: [
+        statusFilter(SUPPORT_STATUS), query('branch_id', UUID_QUERY, 'Chi nhánh cần người.'),
+        query('department_id', UUID_QUERY, 'Phòng ban cần người. Trưởng phòng lọc phòng ban khác trả 403.'),
+        query('date_from', { type: 'string', format: 'date' }, 'work_date từ ngày này.'), query('date_to', { type: 'string', format: 'date' }, 'work_date đến hết ngày này.'),
+        query('direction', { type: 'string', enum: ['outgoing', 'incoming'] }, 'outgoing: yêu cầu của nơi mình (đơn vị mình với trưởng phòng, chi nhánh mình với Tổng quản lý; kèm branch_id khác trả 403). incoming: yêu cầu của các chi nhánh khác mà mình có thể cho người. Tài khoản phạm vi `all` gửi trả 400.'),
+      ],
+      remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Ở trạng thái nào cũng được, nhưng còn người được điều thì trả 409 (`people are assigned to the request`): huỷ trước. Yêu cầu hệ thống tự tạo bị xoá thì hôm đó không tạo lại.',
+      notes: {
+        list: 'Mới nhất trước theo work_date, rồi theo lúc tạo. Phạm vi `all`, `branch` thấy mọi yêu cầu; `department` (trưởng phòng) thấy yêu cầu của phòng ban mình ở mọi chi nhánh; `own` trả 403.',
+        get: 'Ngoài phạm vi xem trả 404.',
+        create: '`origin` là manual. Đơn vị ngoài phạm vi ghi trả 403 (trưởng phòng chỉ xin cho đơn vị mình). Hệ thống báo `support_requested` cho trưởng phòng cùng phòng ban ở các chi nhánh khác, trưởng phòng và Tổng quản lý bên cần người.',
+        update: 'Bên cần người. Chỉ khi yêu cầu đang `open` hoặc `partially_filled` (409 `the request no longer takes changes`). `headcount` không nhỏ hơn số người đã điều (409). Trạng thái tính lại. Từ lúc sửa tay, hệ thống thôi tự chỉnh, tự huỷ yêu cầu.',
+      },
+    }),
+    '/support-requests/{id}/cancel': {
+      post: supportOp('Huỷ yêu cầu hỗ trợ', {
+        operationId: 'cancelSupportRequest',
+        description: 'Quyền: `support_request.write`, bên cần người. Body là JSON: gửi {} khi không ghi lý do. Huỷ được yêu cầu `open`, `partially_filled`, `filled` khi chưa ai đến; yêu cầu đã kết thúc (`completed`, `expired`, `cancelled`) hoặc đã có người đến trả 409. Người đã điều được rút về. Hệ thống báo `support_cancelled`. Yêu cầu tự tạo bị huỷ thì hôm đó không tạo lại.',
+        parameters: [ID], requestBody: json({ type: 'object', additionalProperties: false, properties: { reason: nullable(text('Lý do huỷ.')) } }),
+        responses: { 200: envelope(200, ref('SupportRequest')), ...failure(400, 401, 403, 404, 409, 429) },
+      }),
+    },
+    '/support-requests/{id}/suggestions': {
+      get: supportOp('Người có thể cho đi', {
+        operationId: 'getSupportSuggestions',
+        description: 'Quyền: `support_request.read`. Người của phòng ban yêu cầu ở một chi nhánh khác: có trên bảng ngày work_date, không absent, not_arrived hay day_off, chưa được điều đi đâu trong ngày, đúng chức danh nếu yêu cầu có ghi. Kèm số người chi nhánh đó cho đi được mà vẫn giữ mức tối thiểu.',
+        parameters: [ID, query('branch_id', UUID_QUERY, 'Chi nhánh cho người. Trưởng phòng, Tổng quản lý luôn là chi nhánh mình (gửi khác trả 403); tài khoản phạm vi `all` bắt buộc. Không được là chi nhánh cần người (400).')],
+        responses: { 200: envelope(200, ref('Suggestions')), ...failure(400, 401, 403, 404, 429) },
+      }),
+    },
+  },
+}
+
+const assignmentCreate = object({
+  request_id: uuid('Yêu cầu hỗ trợ, phải đang open hoặc partially_filled (409). Không có hoặc ngoài phạm vi xem trả 400.'),
+  employee_ids: { type: 'array', minItems: 1, maxItems: 20, uniqueItems: true, items: { type: 'string', format: 'uuid' }, description: '1 đến 20 nhân viên, mỗi người một lần, không quá số người yêu cầu còn thiếu. Cùng phòng ban của yêu cầu, cùng một chi nhánh khác chi nhánh cần người.' },
+})
+const assignmentCrud = crud({
+  path: '/support-assignments', tag: 'Điều động', folder: `${DIS}/Điều động`, name: 'điều động', schema: 'SupportAssignment', resource: 'support_assignment',
+  create: assignmentCreate,
+  update: object({ arrived: { type: 'boolean', description: 'true: xác nhận đã đến (arrived_at là bây giờ, arrival_source là manual; đã đến rồi thì giữ nguyên). false: gỡ xác nhận tay; lượt đến do lượt chấm ghi thì không gỡ được (409).' } }),
+  filters: [
+    query('request_id', UUID_QUERY, 'Lọc theo yêu cầu hỗ trợ.'), query('employee_id', UUID_QUERY, 'Lọc theo nhân viên.'), query('from_branch_id', UUID_QUERY, 'Lọc theo chi nhánh cho người.'),
+    query('date_from', { type: 'string', format: 'date' }, 'work_date từ ngày này.'), query('date_to', { type: 'string', format: 'date' }, 'work_date đến hết ngày này.'),
+  ],
+  remove: 'Rút người về: xoá mềm điều động (ghi `deleted_at`). Chỉ bên cho người (403). Người đã đến trả 409. Trạng thái yêu cầu tính lại; hệ thống báo `support_withdrawn` cho bên cần người và người bị rút.',
+  notes: {
+    list: 'Chỉ điều động chưa rút; mới nhất trước theo work_date, rồi theo lúc điều. Phạm vi `all`, `branch` thấy mọi điều động; `department` (trưởng phòng) thấy của phòng ban mình ở mọi chi nhánh; `own` chỉ thấy của chính mình.',
+    get: 'Ngoài phạm vi xem trả 404.',
+    update: 'Chỉ bên nhận người, tức đơn vị cần người (403). Trạng thái yêu cầu tính lại.',
+  },
+})
+const supportAssignments = {
+  file: 'support-assignments', title: 'Điều động',
+  schemas: { SupportAssignment: SUPPORT_ASSIGNMENT, SupportRequest: SUPPORT_REQUEST },
+  paths: {
+    ...assignmentCrud,
+    '/support-assignments': {
+      ...assignmentCrud['/support-assignments'],
+      post: {
+        tags: ['Điều động'], 'x-apidog-folder': `${DIS}/Điều động`, summary: 'Cho người đi hỗ trợ', operationId: 'createSupportAssignments',
+        description: 'Quyền: `support_assignment.write`, bên cho người. Trả 201 với cả yêu cầu hỗ trợ sau khi điều. Chi nhánh của những người được chọn phải trong phạm vi ghi của tài khoản (403; trưởng phòng chỉ cho người của đơn vị mình). Trả 400 khi: có người khác phòng ban của yêu cầu, ở nhiều chi nhánh, hoặc của chính chi nhánh cần người; có người đã nghỉ việc, đang on_leave hoặc chưa vào làm ngày đó; sai chức danh; absent, not_arrived hay day_off trên bảng ngày đó. Trả 409 khi: yêu cầu không còn open, partially_filled; nhiều người hơn số còn thiếu; có người đã được điều đi chỗ khác trong ngày; đơn vị cho người rơi xuống dưới mức tối thiểu (quá can_lend). Hệ thống báo `support_assigned`.',
+        requestBody: json(assignmentCreate),
+        responses: { 201: envelope(201, ref('SupportRequest')), ...failure(400, 401, 403, 409, 429) },
+      },
+    },
+  },
+}
+
+const NOTIFICATION_KINDS = ['not_arrived', 'absent', 'support_requested', 'support_assigned', 'support_withdrawn', 'support_cancelled', 'support_expired']
+const INBOX = 'Chỉ cần đăng nhập, không cần quyền. Chỉ thông báo của tài khoản đang dùng.'
+const noteOp = (summary, extra) => ({ tags: ['Thông báo'], 'x-apidog-folder': `${DIS}/Thông báo`, summary, ...extra })
+const ONE_NOTE = `${INBOX} Thông báo của tài khoản khác, hoặc đã xoá, trả 404.`
+const notifications = {
+  file: 'notifications', title: 'Thông báo',
+  schemas: {
+    Notification: object({
+      id: uuid(),
+      kind: oneOf(NOTIFICATION_KINDS, 'not_arrived, absent: người chưa đến, vắng (tác vụ theo dõi chấm công, mỗi chi nhánh một lần mỗi ngày). support_requested: có yêu cầu hỗ trợ mới. support_assigned: có người được cho đi. support_withdrawn: bên cho người rút một người. support_cancelled: yêu cầu bị huỷ. support_expired: yêu cầu hết hạn.'),
+      title: str('', { example: '2 người vắng · Chăm sóc da Q1' }),
+      body: str('', { example: 'Quá 10:00 chưa chấm công: Nguyễn Văn A, Trần Thị B.' }),
+      subject: ref('NotificationSubject'),
+      read_at: nullable(instant('Lúc đọc lần đầu; null khi chưa đọc.')),
+      created_at: instant(),
+    }),
+    NotificationSubject: { ...object({ type: oneOf(['branch_day', 'support_request']), id: uuid('branch_day: chi nhánh. support_request: yêu cầu hỗ trợ.'), date: date('Ngày của bảng, hoặc work_date của yêu cầu.') }), description: 'Bấm vào thông báo thì mở gì. branch_day: bảng /attendance/today?branch_id=<id>&date=<date>. support_request: yêu cầu đó.' },
+  },
+  paths: {
+    '/notifications': {
+      get: noteOp('Danh sách thông báo', {
+        operationId: 'listNotifications', description: `${INBOX} Mới nhất trước. Không có POST: chỉ hệ thống tạo thông báo.`,
+        parameters: [query('unread', { type: 'boolean' }, 'true: chỉ thông báo chưa đọc.'), ...PAGING],
+        responses: { 200: envelope(200, { type: 'array', items: ref('Notification') }, true), ...failure(400, 401, 429) },
+      }),
+    },
+    '/notifications/unread-count': {
+      get: noteOp('Số thông báo chưa đọc', { operationId: 'countUnreadNotifications', description: `${INBOX} Chuông trong web hỏi mỗi 30 giây.`, responses: { 200: envelope(200, object({ unread: count('Số thông báo chưa đọc.') })), ...failure(401, 429) } }),
+    },
+    '/notifications/read-all': {
+      post: noteOp('Đánh dấu đã đọc tất cả', { operationId: 'readAllNotifications', description: `${INBOX} Không có body.`, responses: { 200: envelope(200, object({ updated: count('Số thông báo vừa chuyển sang đã đọc.') })), ...failure(401, 429) } }),
+    },
+    '/notifications/{id}': {
+      get: noteOp('Xem một thông báo', { operationId: 'getNotification', description: ONE_NOTE, parameters: [ID], responses: { 200: envelope(200, ref('Notification')), ...failure(400, 401, 404, 429) } }),
+      patch: noteOp('Đánh dấu đã đọc hay chưa đọc', {
+        operationId: 'updateNotification', description: `${ONE_NOTE} Không ghi nhật ký.`, parameters: [ID],
+        requestBody: json(object({ read: { type: 'boolean', description: 'true: ghi read_at, giữ lúc đọc lần đầu. false: read_at về null.' } })),
+        responses: { 200: envelope(200, ref('Notification')), ...failure(400, 401, 404, 429) },
+      }),
+      delete: noteOp('Xoá thông báo', { operationId: 'deleteNotification', description: `${ONE_NOTE} Xoá mềm: ghi deleted_at. Không ghi nhật ký.`, parameters: [ID], responses: { 200: envelope(200, ref('Notification')), ...failure(400, 401, 404, 429) } }),
     },
   },
 }
@@ -523,8 +765,8 @@ const assistant = {
   },
 }
 
-const AUDITED = ['branches', 'departments', 'positions', 'employees', 'users', 'roles', 'devices', 'device_user_mappings', 'holidays', 'approval_flows', 'attendance_periods']
-const VIAS = ['user', 'assistant']
+const AUDITED = ['branches', 'departments', 'positions', 'employees', 'users', 'roles', 'devices', 'device_user_mappings', 'holidays', 'approval_flows', 'attendance_periods', 'staffing_rules', 'support_requests', 'support_assignments']
+const VIAS = ['user', 'assistant', 'system']
 const auditOp = (summary, extra) => ({ tags: ['Nhật ký thao tác'], 'x-apidog-folder': 'Access/Nhật ký thao tác', summary, ...extra })
 const auditLogs = {
   file: 'audit-logs', title: 'Nhật ký thao tác',
@@ -532,9 +774,9 @@ const auditLogs = {
     AuditLog: object({
       id: uuid(), created_at: instant('Lúc thao tác.'),
       actor: nullable(object({ id: uuid(), name: text('', 'Nguyễn Thị HR') })),
-      via: oneOf(VIAS, 'user: người dùng tự thao tác. assistant: trợ lý AI làm theo lệnh của actor.'),
+      via: oneOf(VIAS, 'user: người dùng tự thao tác. assistant: trợ lý AI làm theo lệnh của actor. system: hệ thống tự làm (tác vụ theo dõi chấm công); actor là null.'),
       entity: oneOf(AUDITED, 'Tên bảng.'), entity_id: nullable(uuid('Bản ghi bị đổi.')),
-      action: str('create, update, delete, terminate.', { example: 'update' }), reason: nullable(text('Lý do, nếu thao tác yêu cầu.')),
+      action: str('create, update, delete, terminate, cancel (huỷ yêu cầu hỗ trợ), expire (yêu cầu hỗ trợ hết hạn).', { example: 'update' }), reason: nullable(text('Lý do, nếu thao tác yêu cầu.')),
       before: { type: 'object', nullable: true, additionalProperties: true, description: 'Bản ghi trước thay đổi; null khi tạo.' },
       after: { type: 'object', nullable: true, additionalProperties: true, description: 'Bản ghi sau thay đổi; null khi xoá.' },
     }),
@@ -546,7 +788,7 @@ const auditLogs = {
         description: 'Quyền: `audit_log.read`. Mới nhất trước. Chỉ đọc. Tài khoản phạm vi khác `all` chỉ thấy thao tác của chính mình.',
         parameters: [
           query('entity', { type: 'string', enum: AUDITED }, 'Lọc theo bảng.'), query('entity_id', { type: 'string', format: 'uuid' }, 'Lọc theo bản ghi bị đổi.'),
-          query('actor_id', { type: 'string', format: 'uuid' }, 'Lọc theo tài khoản ra lệnh.'), query('via', { type: 'string', enum: VIAS }, 'Tự thao tác hay qua trợ lý AI.'),
+          query('actor_id', { type: 'string', format: 'uuid' }, 'Lọc theo tài khoản ra lệnh.'), query('via', { type: 'string', enum: VIAS }, 'Tự thao tác, qua trợ lý AI, hay hệ thống tự làm.'),
           query('from', { type: 'string', format: 'date' }, 'Từ ngày (giờ Việt Nam).'), query('to', { type: 'string', format: 'date' }, 'Đến ngày (giờ Việt Nam).'), ...PAGING,
         ],
         responses: { 200: envelope(200, { type: 'array', items: ref('AuditLog') }, true), ...failure(400, 401, 403, 429) },
@@ -560,7 +802,7 @@ const auditLogs = {
 
 // ---- Output ----
 
-const MODULES = [auth, branches, departments, positions, employees, devices, mappings, users, roles, holidays, periods, punches, attendanceToday, simulator, flows, assistant, auditLogs]
+const MODULES = [auth, branches, departments, positions, employees, devices, mappings, users, roles, holidays, periods, punches, attendanceToday, simulator, staffingRules, supportRequests, supportAssignments, notifications, flows, assistant, auditLogs]
 
 const document = (title, modules) => ({
   openapi: '3.0.3',

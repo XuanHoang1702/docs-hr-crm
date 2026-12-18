@@ -12,7 +12,11 @@
 | `roles.json` | Vai trò và danh mục quyền |
 | `holidays.json`, `attendance-periods.json` | Ngày lễ, kỳ công |
 | `punches.json`, `attendance-today.json` | Lượt chấm, bảng chấm công trong ngày của một chi nhánh |
-| `simulator.json` | Máy chấm công giả lập (chỉ máy dev và server thử) |
+| `simulator.json` | Máy chấm công giả lập và nút chạy ngay tác vụ theo dõi chấm công (chỉ máy dev và server thử) |
+| `staffing-rules.json` | Mức tối thiểu: số người ít nhất của một phòng ban tại một chi nhánh |
+| `support-requests.json` | Yêu cầu hỗ trợ giữa các chi nhánh, kèm huỷ và gợi ý người có thể cho đi |
+| `support-assignments.json` | Điều động: cho người đi hỗ trợ, xác nhận đã đến, rút người |
+| `notifications.json` | Thông báo trong web của tài khoản đang dùng |
 | `approval-flows.json` | Luồng duyệt đơn |
 | `hr-crm.all.json` | Tất cả các file trên gộp lại |
 

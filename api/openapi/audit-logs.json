@@ -53,7 +53,10 @@
                 "device_user_mappings",
                 "holidays",
                 "approval_flows",
-                "attendance_periods"
+                "attendance_periods",
+                "staffing_rules",
+                "support_requests",
+                "support_assignments"
               ]
             },
             "description": "Lọc theo bảng."
@@ -86,10 +89,11 @@
               "type": "string",
               "enum": [
                 "user",
-                "assistant"
+                "assistant",
+                "system"
               ]
             },
-            "description": "Tự thao tác hay qua trợ lý AI."
+            "description": "Tự thao tác, qua trợ lý AI, hay hệ thống tự làm."
           },
           {
             "name": "from",
@@ -531,10 +535,11 @@
           },
           "via": {
             "type": "string",
-            "description": "user: người dùng tự thao tác. assistant: trợ lý AI làm theo lệnh của actor.",
+            "description": "user: người dùng tự thao tác. assistant: trợ lý AI làm theo lệnh của actor. system: hệ thống tự làm (tác vụ theo dõi chấm công); actor là null.",
             "enum": [
               "user",
-              "assistant"
+              "assistant",
+              "system"
             ]
           },
           "entity": {
@@ -551,7 +556,10 @@
               "device_user_mappings",
               "holidays",
               "approval_flows",
-              "attendance_periods"
+              "attendance_periods",
+              "staffing_rules",
+              "support_requests",
+              "support_assignments"
             ]
           },
           "entity_id": {
@@ -562,7 +570,7 @@
           },
           "action": {
             "type": "string",
-            "description": "create, update, delete, terminate.",
+            "description": "create, update, delete, terminate, cancel (huỷ yêu cầu hỗ trợ), expire (yêu cầu hỗ trợ hết hạn).",
             "example": "update"
           },
           "reason": {

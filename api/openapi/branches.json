@@ -277,6 +277,14 @@
                     "maximum": 720,
                     "default": 60,
                     "example": 60
+                  },
+                  "support_wait_minutes": {
+                    "type": "integer",
+                    "description": "Yêu cầu hỗ trợ của chi nhánh chờ người bao nhiêu phút, tính từ lúc tạo, rồi hết hạn; không quá giờ kết thúc làm việc của ngày cần người.",
+                    "minimum": 15,
+                    "maximum": 1440,
+                    "default": 120,
+                    "example": 120
                   }
                 },
                 "required": [
@@ -646,6 +654,14 @@
                     "maximum": 720,
                     "default": 60,
                     "example": 60
+                  },
+                  "support_wait_minutes": {
+                    "type": "integer",
+                    "description": "Yêu cầu hỗ trợ của chi nhánh chờ người bao nhiêu phút, tính từ lúc tạo, rồi hết hạn; không quá giờ kết thúc làm việc của ngày cần người.",
+                    "minimum": 15,
+                    "maximum": 1440,
+                    "default": 120,
+                    "example": 120
                   },
                   "status": {
                     "type": "string",
@@ -1142,6 +1158,14 @@
             "default": 60,
             "example": 60
           },
+          "support_wait_minutes": {
+            "type": "integer",
+            "description": "Yêu cầu hỗ trợ của chi nhánh chờ người bao nhiêu phút, tính từ lúc tạo, rồi hết hạn; không quá giờ kết thúc làm việc của ngày cần người.",
+            "minimum": 15,
+            "maximum": 1440,
+            "default": 120,
+            "example": 120
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -1182,6 +1206,7 @@
           "late_grace_minutes",
           "early_leave_grace_minutes",
           "absent_after_minutes",
+          "support_wait_minutes",
           "status",
           "manager",
           "created_at",
@@ -1270,7 +1295,7 @@
           "manager"
         ],
         "additionalProperties": false,
-        "description": "Một dòng của danh sách. Nghỉ trưa, thứ làm việc, ngưỡng vắng và ngày tạo, ngày sửa có ở GET /branches/{id}."
+        "description": "Một dòng của danh sách. Nghỉ trưa, thứ làm việc, ngưỡng vắng, thời gian chờ hỗ trợ và ngày tạo, ngày sửa có ở GET /branches/{id}."
       }
     }
   }

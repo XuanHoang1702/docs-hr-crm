@@ -34,7 +34,7 @@
         "x-apidog-folder": "Attendance/Hôm nay",
         "summary": "Bảng chấm công của một chi nhánh trong một ngày",
         "operationId": "getDayBoard",
-        "description": "Quyền: `attendance.read`. Ai phải làm (nhân viên đang làm, đã vào làm trước ngày đó), giờ vào, giờ ra và trạng thái từng người. Không phân trang. Tài khoản phạm vi `all` phải gửi `branch_id`; phạm vi `branch`, `department` luôn xem chi nhánh (và phòng ban) của mình, gửi nơi khác trả 403; phạm vi `own` chỉ thấy chính mình.",
+        "description": "Quyền: `attendance.read`. Ai phải làm (nhân viên đang làm, đã vào làm trước ngày đó), giờ vào, giờ ra và trạng thái từng người; người được điều đi, điều đến (`support`); số người từng phòng ban so với mức tối thiểu (`staffing`). Không phân trang. Tài khoản phạm vi `all` phải gửi `branch_id`; phạm vi `branch`, `department` luôn xem chi nhánh (và phòng ban) của mình, gửi nơi khác trả 403; phạm vi `own` chỉ thấy chính mình.",
         "parameters": [
           {
             "name": "branch_id",
@@ -347,6 +347,15 @@
             "description": "Số phút về sớm; 0 khi không về sớm.",
             "minimum": 0,
             "example": 1
+          },
+          "support": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupportTag"
+              }
+            ],
+            "nullable": true,
+            "description": "Người được điều đi hỗ trợ trong ngày; null khi không."
           }
         },
         "required": [
@@ -358,7 +367,139 @@
           "arrival",
           "late_minutes",
           "departure",
-          "early_leave_minutes"
+          "early_leave_minutes",
+          "support"
+        ],
+        "additionalProperties": false
+      },
+      "SupportTag": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "description": "out: người của chi nhánh được điều đi chi nhánh khác. in: người chi nhánh khác được điều đến giúp; họ có thêm một dòng trên bảng của chi nhánh nhận, sau các dòng của chi nhánh.",
+            "enum": [
+              "out",
+              "in"
+            ]
+          },
+          "branch": {
+            "$ref": "#/components/schemas/Reference",
+            "description": "Chi nhánh bên kia: nơi đến giúp (out) hoặc nơi từ đó đến (in)."
+          }
+        },
+        "required": [
+          "direction",
+          "branch"
+        ],
+        "additionalProperties": false
+      },
+      "Staffing": {
+        "type": "object",
+        "properties": {
+          "department": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "min_staff": {
+            "type": "integer",
+            "description": "Mức tối thiểu của phòng ban ở chi nhánh; 0 khi không có.",
+            "minimum": 0,
+            "example": 1
+          },
+          "expected": {
+            "type": "integer",
+            "description": "Người của phòng ban phải đi làm ngày đó, kể cả người được điều đi.",
+            "minimum": 0,
+            "example": 1
+          },
+          "absent": {
+            "type": "integer",
+            "description": "Người của phòng ban bị tính vắng, không tính người được điều đi.",
+            "minimum": 0,
+            "example": 1
+          },
+          "lent_out": {
+            "type": "integer",
+            "description": "Người của phòng ban được điều đi chi nhánh khác.",
+            "minimum": 0,
+            "example": 1
+          },
+          "borrowed": {
+            "type": "integer",
+            "description": "Người chi nhánh khác được điều đến giúp phòng ban.",
+            "minimum": 0,
+            "example": 1
+          },
+          "available": {
+            "type": "integer",
+            "description": "expected − lent_out − absent + borrowed.",
+            "minimum": 0,
+            "example": 1
+          },
+          "shortfall": {
+            "type": "integer",
+            "description": "max(0, min_staff − available): còn thiếu bao nhiêu người. 0 vào ngày nghỉ.",
+            "minimum": 0,
+            "example": 1
+          },
+          "request": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffingRequest"
+              }
+            ],
+            "nullable": true,
+            "description": "Yêu cầu hỗ trợ mới nhất của phòng ban ở chi nhánh trong ngày còn open, partially_filled hoặc filled; null khi không có."
+          }
+        },
+        "required": [
+          "department",
+          "min_staff",
+          "expected",
+          "absent",
+          "lent_out",
+          "borrowed",
+          "available",
+          "shortfall",
+          "request"
+        ],
+        "additionalProperties": false,
+        "description": "Số người của một phòng ban tại chi nhánh trong ngày, so với mức tối thiểu. Ngày nghỉ hay ngày lễ: mọi số đếm là 0."
+      },
+      "StaffingRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "headcount": {
+            "type": "integer",
+            "description": "Số người cần.",
+            "minimum": 1,
+            "maximum": 20,
+            "example": 2
+          },
+          "assigned": {
+            "type": "integer",
+            "description": "Số người đang được điều tới.",
+            "minimum": 0,
+            "example": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "partially_filled",
+              "filled"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "headcount",
+          "assigned",
+          "status"
         ],
         "additionalProperties": false
       },
@@ -473,7 +614,14 @@
             "items": {
               "$ref": "#/components/schemas/PresenceRow"
             },
-            "description": "Theo phòng ban, rồi họ tên."
+            "description": "Theo phòng ban, rồi họ tên; người chi nhánh khác được điều đến (support.direction = in) nằm sau cùng."
+          },
+          "staffing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Staffing"
+            },
+            "description": "Mỗi phòng ban có mức tối thiểu ở chi nhánh hoặc có người trên bảng một dòng, trong phạm vi xem, xếp theo mã phòng ban; [] với phạm vi `own`."
           }
         },
         "required": [
@@ -487,7 +635,8 @@
           "early_leave_grace_minutes",
           "absent_after_minutes",
           "summary",
-          "rows"
+          "rows",
+          "staffing"
         ],
         "additionalProperties": false
       }
