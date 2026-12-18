@@ -542,7 +542,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Sửa chi nhánh",
         "operationId": "updateBranch",
-        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại). Tạm ngừng (`status: inactive`) trả 409 nếu còn nhân viên đang làm, máy đang bật, tài khoản đang hoạt động, hoặc nhóm chưa xoá (kể cả nhóm đã tạm ngừng).",
+        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Giá trị mới được kiểm tra cùng với giá trị đang lưu (chỉ đổi giờ ra thì vẫn so với giờ vào hiện tại). Tạm ngừng (`status: inactive`) trả 409 nếu còn nhân viên đang làm, máy đang bật hoặc tài khoản đang hoạt động (kể cả trưởng phòng phụ trách chi nhánh).",
         "parameters": [
           {
             "name": "id",
@@ -782,7 +782,7 @@
         "x-apidog-folder": "Organization/Chi nhánh",
         "summary": "Xoá chi nhánh",
         "operationId": "deleteBranch",
-        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy, tài khoản hoặc nhóm chưa xoá.",
+        "description": "Quyền: `branch.read` để xem, `branch.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn máy hoặc tài khoản chưa xoá.",
         "parameters": [
           {
             "name": "id",

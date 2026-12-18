@@ -37,6 +37,16 @@
         "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá.",
         "parameters": [
           {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Chức danh của phòng ban này; chức danh dùng chung không có trong kết quả."
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -182,7 +192,7 @@
         "x-apidog-folder": "Organization/Chức danh",
         "summary": "Tạo chức danh",
         "operationId": "createPosition",
-        "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá.",
+        "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá. Phòng ban không tồn tại, đã xoá hoặc đã tạm ngừng trả 400. Nhân viên chỉ giữ được chức danh của phòng ban mình hoặc chức danh dùng chung.",
         "requestBody": {
           "required": true,
           "content": {
@@ -200,6 +210,12 @@
                     "type": "string",
                     "maxLength": 255,
                     "example": "Bác sĩ"
+                  },
+                  "department_id": {
+                    "type": "string",
+                    "description": "Phòng ban của chức danh: phải tồn tại và đang hoạt động (400); PATCH giữ được phòng ban đã tạm ngừng nếu chức danh đang thuộc nó. Bỏ trống hay null: dùng chung cho mọi phòng ban.",
+                    "format": "uuid",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -470,7 +486,7 @@
         "x-apidog-folder": "Organization/Chức danh",
         "summary": "Sửa chức danh",
         "operationId": "updatePosition",
-        "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá.",
+        "description": "Quyền: `position.read` để xem, `position.write` để tạo, sửa, xoá. `department_id: null` đưa chức danh về dùng chung, luôn được. Chuyển chức danh vào một phòng ban (kể cả từ dùng chung) khi còn nhân viên chưa nghỉ việc của phòng ban khác giữ nó trả 409: đổi chức danh cho họ trước.",
         "parameters": [
           {
             "name": "id",
@@ -502,6 +518,12 @@
                     "type": "string",
                     "maxLength": 255,
                     "example": "Bác sĩ"
+                  },
+                  "department_id": {
+                    "type": "string",
+                    "description": "Phòng ban của chức danh: phải tồn tại và đang hoạt động (400); PATCH giữ được phòng ban đã tạm ngừng nếu chức danh đang thuộc nó. Bỏ trống hay null: dùng chung cho mọi phòng ban.",
+                    "format": "uuid",
+                    "nullable": true
                   }
                 },
                 "description": "Chỉ gửi trường cần đổi. Trường được phép trống thì gửi null để xoá giá trị."
@@ -926,12 +948,22 @@
             "type": "string",
             "maxLength": 255,
             "example": "Bác sĩ"
+          },
+          "department": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              }
+            ],
+            "nullable": true,
+            "description": "Phòng ban mà nhân viên của nó giữ chức danh này; null: dùng chung cho mọi phòng ban."
           }
         },
         "required": [
           "id",
           "code",
-          "name"
+          "name",
+          "department"
         ],
         "additionalProperties": false
       }

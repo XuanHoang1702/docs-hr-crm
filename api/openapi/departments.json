@@ -483,7 +483,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Sửa phòng ban",
         "operationId": "updateDepartment",
-        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá. Tạm ngừng (`status: inactive`) trả 409 nếu còn nhân viên đang làm hoặc còn nhóm chưa xoá thuộc phòng ban.",
+        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá. Tạm ngừng (`status: inactive`) trả 409 nếu còn nhân viên đang làm, còn chức danh chưa xoá thuộc phòng ban, hoặc còn tài khoản chưa xoá làm trưởng phòng của phòng ban.",
         "parameters": [
           {
             "name": "id",
@@ -667,7 +667,7 @@
         "x-apidog-folder": "Organization/Phòng ban",
         "summary": "Xoá phòng ban",
         "operationId": "deleteDepartment",
-        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm hoặc còn nhóm chưa xoá thuộc phòng ban.",
+        "description": "Quyền: `department.read` để xem, `department.write` để tạo, sửa, xoá. Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên đang làm, còn chức danh chưa xoá thuộc phòng ban, hoặc còn tài khoản chưa xoá làm trưởng phòng của phòng ban ở bất kỳ chi nhánh nào.",
         "parameters": [
           {
             "name": "id",
@@ -953,15 +953,42 @@
               "active",
               "inactive"
             ]
+          },
+          "heads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepartmentHead"
+            },
+            "description": "Trưởng phòng ở từng chi nhánh, xếp theo mã chi nhánh; mỗi chi nhánh nhiều nhất một; [] khi chưa có. Chỉ đọc: gán bằng `role_id` (vai trò phạm vi `department`), `department_id` và `branch_id` trên /users."
           }
         },
         "required": [
           "id",
           "code",
           "name",
-          "status"
+          "status",
+          "heads"
         ],
         "additionalProperties": false
+      },
+      "DepartmentHead": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/Reference",
+            "description": "Chi nhánh trưởng phòng phụ trách."
+          },
+          "account": {
+            "$ref": "#/components/schemas/Account",
+            "description": "Tài khoản trưởng phòng, kể cả khi đang khoá."
+          }
+        },
+        "required": [
+          "branch",
+          "account"
+        ],
+        "additionalProperties": false,
+        "description": "Trưởng phòng của phòng ban ở một chi nhánh."
       }
     }
   }

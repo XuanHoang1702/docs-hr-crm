@@ -5,7 +5,7 @@
 | File | Nội dung |
 |---|---|
 | `auth.json` | Đăng nhập, làm mới token, đăng xuất, tài khoản đang dùng |
-| `branches.json`, `departments.json`, `teams.json`, `positions.json` | Chi nhánh, phòng ban, nhóm, chức danh |
+| `branches.json`, `departments.json`, `positions.json` | Chi nhánh, phòng ban (kèm trưởng phòng ở từng chi nhánh), chức danh |
 | `employees.json` | Nhân viên, cho nghỉ việc |
 | `devices.json`, `device-user-mappings.json` | Máy chấm công, gán mã trên máy |
 | `users.json` | Tài khoản |
