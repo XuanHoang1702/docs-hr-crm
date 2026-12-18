@@ -269,6 +269,14 @@
                     "description": "Số phút được về sớm mà không tính.",
                     "minimum": 0,
                     "example": 0
+                  },
+                  "absent_after_minutes": {
+                    "type": "integer",
+                    "description": "Quá bao nhiêu phút sau giờ bắt đầu mà chưa chấm vào thì coi là vắng (có thể nghỉ đột xuất). Phải lớn hơn late_grace_minutes.",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 60,
+                    "example": 60
                   }
                 },
                 "required": [
@@ -630,6 +638,14 @@
                     "description": "Số phút được về sớm mà không tính.",
                     "minimum": 0,
                     "example": 0
+                  },
+                  "absent_after_minutes": {
+                    "type": "integer",
+                    "description": "Quá bao nhiêu phút sau giờ bắt đầu mà chưa chấm vào thì coi là vắng (có thể nghỉ đột xuất). Phải lớn hơn late_grace_minutes.",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 60,
+                    "example": 60
                   },
                   "status": {
                     "type": "string",
@@ -1118,6 +1134,14 @@
             "minimum": 0,
             "example": 0
           },
+          "absent_after_minutes": {
+            "type": "integer",
+            "description": "Quá bao nhiêu phút sau giờ bắt đầu mà chưa chấm vào thì coi là vắng (có thể nghỉ đột xuất). Phải lớn hơn late_grace_minutes.",
+            "minimum": 1,
+            "maximum": 720,
+            "default": 60,
+            "example": 60
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -1157,6 +1181,7 @@
           "work_weekdays",
           "late_grace_minutes",
           "early_leave_grace_minutes",
+          "absent_after_minutes",
           "status",
           "manager",
           "created_at",
@@ -1245,7 +1270,7 @@
           "manager"
         ],
         "additionalProperties": false,
-        "description": "Một dòng của danh sách. Nghỉ trưa, thứ làm việc và ngày tạo, ngày sửa có ở GET /branches/{id}."
+        "description": "Một dòng của danh sách. Nghỉ trưa, thứ làm việc, ngưỡng vắng và ngày tạo, ngày sửa có ở GET /branches/{id}."
       }
     }
   }

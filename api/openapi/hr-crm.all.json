@@ -55,6 +55,15 @@
       "name": "Kỳ công"
     },
     {
+      "name": "Lượt chấm"
+    },
+    {
+      "name": "Hôm nay"
+    },
+    {
+      "name": "Máy chấm công giả lập"
+    },
+    {
       "name": "Luồng duyệt đơn"
     },
     {
@@ -713,6 +722,14 @@
                     "description": "Số phút được về sớm mà không tính.",
                     "minimum": 0,
                     "example": 0
+                  },
+                  "absent_after_minutes": {
+                    "type": "integer",
+                    "description": "Quá bao nhiêu phút sau giờ bắt đầu mà chưa chấm vào thì coi là vắng (có thể nghỉ đột xuất). Phải lớn hơn late_grace_minutes.",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 60,
+                    "example": 60
                   }
                 },
                 "required": [
@@ -1074,6 +1091,14 @@
                     "description": "Số phút được về sớm mà không tính.",
                     "minimum": 0,
                     "example": 0
+                  },
+                  "absent_after_minutes": {
+                    "type": "integer",
+                    "description": "Quá bao nhiêu phút sau giờ bắt đầu mà chưa chấm vào thì coi là vắng (có thể nghỉ đột xuất). Phải lớn hơn late_grace_minutes.",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "default": 60,
+                    "example": 60
                   },
                   "status": {
                     "type": "string",
@@ -8968,6 +8993,626 @@
         }
       }
     },
+    "/punches": {
+      "get": {
+        "tags": [
+          "Lượt chấm"
+        ],
+        "x-apidog-folder": "Attendance/Lượt chấm",
+        "summary": "Danh sách lượt chấm",
+        "operationId": "listPunches",
+        "description": "Quyền: `punch.read`. Lượt chấm thô như máy gửi lên, mới nhất trước; chỉ đọc, không sửa không xoá. Ngày của một lượt là ngày tại chi nhánh của máy. Thu hẹp theo phạm vi của tài khoản (theo nhân viên): `branch` chỉ thấy nhân viên chi nhánh mình, `department` chỉ thấy phòng ban mình ở chi nhánh mình, `own` chỉ thấy chính mình; lượt chấm chưa gán nhân viên chỉ phạm vi `all` thấy.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Từ ngày (bắt buộc)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Đến hết ngày (bắt buộc); cách `from` tối đa 62 ngày."
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Chi nhánh của máy."
+          },
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Lọc theo nhân viên."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "description": "Trang, từ 1."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "description": "Số dòng mỗi trang, tối đa 100."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Punch"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data",
+                    "pagination"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attendance/today": {
+      "get": {
+        "tags": [
+          "Hôm nay"
+        ],
+        "x-apidog-folder": "Attendance/Hôm nay",
+        "summary": "Bảng chấm công của một chi nhánh trong một ngày",
+        "operationId": "getDayBoard",
+        "description": "Quyền: `attendance.read`. Ai phải làm (nhân viên đang làm, đã vào làm trước ngày đó), giờ vào, giờ ra và trạng thái từng người. Không phân trang. Tài khoản phạm vi `all` phải gửi `branch_id`; phạm vi `branch`, `department` luôn xem chi nhánh (và phòng ban) của mình, gửi nơi khác trả 403; phạm vi `own` chỉ thấy chính mình.",
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Chi nhánh."
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Chỉ một phòng ban."
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Mặc định là hôm nay tại chi nhánh."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 200
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DayBoard"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/simulator/punches": {
+      "post": {
+        "tags": [
+          "Máy chấm công giả lập"
+        ],
+        "x-apidog-folder": "Attendance/Máy chấm công giả lập",
+        "summary": "Chấm công giả lập cho một nhân viên",
+        "operationId": "simulatePunch",
+        "description": "Quyền: `punch.import`. Chỉ có ở máy dev và server thử (`PUNCH_SIMULATOR=true`); production trả 404. Lần đầu tạo máy ảo `SIM-<mã chi nhánh>` và gán mã nhân viên lên máy (ghi nhật ký), rồi ghi lượt chấm qua cùng đường nhận lượt chấm như máy thật (`source` = push). Trùng đúng thời điểm trả 409; thời điểm ở tương lai, quá 62 ngày, nhân viên đã nghỉ hoặc chưa vào làm trả 400.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "employee_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "punched_at": {
+                    "type": "string",
+                    "description": "Mặc định là bây giờ; làm tròn tới giây.",
+                    "format": "date-time",
+                    "example": "2026-12-07T06:50:31.519896Z"
+                  },
+                  "verify_type": {
+                    "type": "string",
+                    "description": "Mặc định fingerprint.",
+                    "enum": [
+                      "fingerprint",
+                      "face",
+                      "card",
+                      "password",
+                      "other"
+                    ]
+                  }
+                },
+                "required": [
+                  "employee_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 201
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Punch"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Trùng mã, đang được dùng, khoảng ngày chồng nhau, hoặc trạng thái hiện tại không cho phép. `message` nói rõ trường hợp nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 409,
+                  "code": "COMMON_CONFLICT",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/simulator/days": {
+      "post": {
+        "tags": [
+          "Máy chấm công giả lập"
+        ],
+        "x-apidog-folder": "Attendance/Máy chấm công giả lập",
+        "summary": "Tạo một ngày chấm công giả lập cho cả chi nhánh",
+        "operationId": "simulateDay",
+        "description": "Quyền: `punch.import`. Chỉ có ở máy dev và server thử. Mỗi người phải làm: khoảng 70% đúng giờ, 20% trễ, 10% vắng; giờ ra có người về sớm, có người quên chấm ra. Chỉ ghi lượt chấm đã tới giờ; cùng ngày luôn sinh cùng lượt chấm nên chạy lại sau sẽ thêm các lượt mới tới giờ. Ngày ở tương lai, quá 62 ngày hoặc không phải ngày làm việc của chi nhánh trả 400.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branch_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "date": {
+                    "type": "string",
+                    "description": "Ngày tại chi nhánh.",
+                    "format": "date",
+                    "example": "2026-12-07"
+                  }
+                },
+                "required": [
+                  "branch_id",
+                  "date"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Thành công.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "integer",
+                      "description": "Mã HTTP.",
+                      "example": 201
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SimulatedDay"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "status",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON hỏng, thiếu trường, có trường lạ, giá trị sai, id không phải uuid, bản ghi được tham chiếu không tồn tại, hoặc PATCH không có trường nào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 400,
+                  "code": "COMMON_BAD_REQUEST",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập, token hết hạn hoặc đã bị thay, phiên đã đăng xuất, tài khoản bị khoá.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 401,
+                  "code": "COMMON_UNAUTHORIZED",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Vai trò của tài khoản thiếu quyền cho việc này, hoặc việc này nằm ngoài phạm vi dữ liệu của tài khoản.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 403,
+                  "code": "COMMON_FORBIDDEN",
+                  "message": "…"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn số request; chờ rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "status": 429,
+                  "code": "COMMON_TOO_MANY_REQUESTS",
+                  "message": "…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/approval-flows": {
       "get": {
         "tags": [
@@ -10563,6 +11208,14 @@
             "minimum": 0,
             "example": 0
           },
+          "absent_after_minutes": {
+            "type": "integer",
+            "description": "Quá bao nhiêu phút sau giờ bắt đầu mà chưa chấm vào thì coi là vắng (có thể nghỉ đột xuất). Phải lớn hơn late_grace_minutes.",
+            "minimum": 1,
+            "maximum": 720,
+            "default": 60,
+            "example": 60
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -10602,6 +11255,7 @@
           "work_weekdays",
           "late_grace_minutes",
           "early_leave_grace_minutes",
+          "absent_after_minutes",
           "status",
           "manager",
           "created_at",
@@ -10690,7 +11344,7 @@
           "manager"
         ],
         "additionalProperties": false,
-        "description": "Một dòng của danh sách. Nghỉ trưa, thứ làm việc và ngày tạo, ngày sửa có ở GET /branches/{id}."
+        "description": "Một dòng của danh sách. Nghỉ trưa, thứ làm việc, ngưỡng vắng và ngày tạo, ngày sửa có ở GET /branches/{id}."
       },
       "Department": {
         "type": "object",
@@ -11159,6 +11813,341 @@
           "end_date",
           "status",
           "closed_at"
+        ],
+        "additionalProperties": false
+      },
+      "Punch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "device_serial": {
+            "type": "string",
+            "description": "Serial máy gửi lên, giữ nguyên.",
+            "example": "SIM-Q1"
+          },
+          "device_user_id": {
+            "type": "string",
+            "description": "Mã của nhân viên trên máy.",
+            "example": "SKIN0001"
+          },
+          "punched_at": {
+            "type": "string",
+            "description": "Giờ chấm theo máy.",
+            "format": "date-time",
+            "example": "2026-12-07T06:50:31.519896Z"
+          },
+          "verify_type": {
+            "type": "string",
+            "enum": [
+              "fingerprint",
+              "face",
+              "card",
+              "password",
+              "manual",
+              "other"
+            ],
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "push",
+              "pull",
+              "vendor_db",
+              "file_import",
+              "manual"
+            ]
+          },
+          "source_file": {
+            "type": "string",
+            "description": "Tên file gốc khi lượt chấm đến từ file.",
+            "nullable": true
+          },
+          "device": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              }
+            ],
+            "nullable": true,
+            "description": "Máy (code là serial); null khi máy chưa khai báo hoặc đã xoá."
+          },
+          "branch": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              }
+            ],
+            "nullable": true,
+            "description": "Chi nhánh của máy: nơi chấm."
+          },
+          "employee": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reference"
+              }
+            ],
+            "nullable": true,
+            "description": "Nhân viên; null khi mã trên máy chưa được gán."
+          }
+        },
+        "required": [
+          "id",
+          "device_serial",
+          "device_user_id",
+          "punched_at",
+          "verify_type",
+          "source",
+          "source_file",
+          "device",
+          "branch",
+          "employee"
+        ],
+        "additionalProperties": false
+      },
+      "PresenceRow": {
+        "type": "object",
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "check_in_at": {
+            "type": "string",
+            "description": "Lượt chấm đầu tiên trong ngày.",
+            "format": "date-time",
+            "example": "2026-12-07T06:50:31.519896Z",
+            "nullable": true
+          },
+          "check_out_at": {
+            "type": "string",
+            "description": "Lượt chấm cuối, khi có từ hai lượt trở lên.",
+            "format": "date-time",
+            "example": "2026-12-07T06:50:31.519896Z",
+            "nullable": true
+          },
+          "punch_count": {
+            "type": "integer",
+            "description": "Số lượt chấm trong ngày.",
+            "minimum": 0,
+            "example": 1
+          },
+          "arrival": {
+            "type": "string",
+            "description": "pending: chưa chấm, còn trong phút cho phép trễ. on_time, late: theo lượt đầu, so với giờ bắt đầu của chi nhánh nơi chấm. not_arrived: quá phút cho phép, chưa chấm. absent: quá absent_after_minutes chưa chấm, hoặc ngày đã qua. day_off: ngày nghỉ của chi nhánh hoặc ngày lễ.",
+            "enum": [
+              "pending",
+              "on_time",
+              "late",
+              "not_arrived",
+              "absent",
+              "day_off"
+            ]
+          },
+          "late_minutes": {
+            "type": "integer",
+            "description": "Số phút trễ, tính từ giờ bắt đầu; 0 khi không trễ.",
+            "minimum": 0,
+            "example": 1
+          },
+          "departure": {
+            "type": "string",
+            "description": "none: chưa chấm. working: mới chấm vào, ngày chưa hết. left, left_early: theo lượt cuối, so với giờ kết thúc của chi nhánh nơi chấm. missing_out: chỉ chấm vào và ngày đã hết.",
+            "enum": [
+              "none",
+              "working",
+              "left",
+              "left_early",
+              "missing_out"
+            ]
+          },
+          "early_leave_minutes": {
+            "type": "integer",
+            "description": "Số phút về sớm; 0 khi không về sớm.",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": [
+          "employee",
+          "department",
+          "check_in_at",
+          "check_out_at",
+          "punch_count",
+          "arrival",
+          "late_minutes",
+          "departure",
+          "early_leave_minutes"
+        ],
+        "additionalProperties": false
+      },
+      "DayBoard": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Ngày đang xem.",
+            "format": "date",
+            "example": "2026-12-07"
+          },
+          "branch": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "working_day": {
+            "type": "boolean",
+            "description": "Thứ làm việc của chi nhánh và không phải ngày lễ."
+          },
+          "holiday": {
+            "type": "string",
+            "description": "Tên ngày lễ.",
+            "nullable": true
+          },
+          "work_start_time": {
+            "type": "string",
+            "description": "Giờ bắt đầu. Dạng HH:MM:SS; khi gửi lên HH:MM cũng được nhận.",
+            "example": "09:00:00"
+          },
+          "work_end_time": {
+            "type": "string",
+            "description": "Giờ kết thúc. Dạng HH:MM:SS; khi gửi lên HH:MM cũng được nhận.",
+            "example": "18:00:00"
+          },
+          "late_grace_minutes": {
+            "type": "integer",
+            "description": "",
+            "minimum": 0,
+            "example": 1
+          },
+          "early_leave_grace_minutes": {
+            "type": "integer",
+            "description": "",
+            "minimum": 0,
+            "example": 1
+          },
+          "absent_after_minutes": {
+            "type": "integer",
+            "description": "",
+            "minimum": 0,
+            "example": 1
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "expected": {
+                "type": "integer",
+                "description": "Số người phải làm (0 khi là ngày nghỉ).",
+                "minimum": 0,
+                "example": 1
+              },
+              "pending": {
+                "type": "integer",
+                "description": "",
+                "minimum": 0,
+                "example": 1
+              },
+              "on_time": {
+                "type": "integer",
+                "description": "",
+                "minimum": 0,
+                "example": 1
+              },
+              "late": {
+                "type": "integer",
+                "description": "",
+                "minimum": 0,
+                "example": 1
+              },
+              "not_arrived": {
+                "type": "integer",
+                "description": "",
+                "minimum": 0,
+                "example": 1
+              },
+              "absent": {
+                "type": "integer",
+                "description": "",
+                "minimum": 0,
+                "example": 1
+              },
+              "day_off": {
+                "type": "integer",
+                "description": "",
+                "minimum": 0,
+                "example": 1
+              }
+            },
+            "required": [
+              "expected",
+              "pending",
+              "on_time",
+              "late",
+              "not_arrived",
+              "absent",
+              "day_off"
+            ],
+            "additionalProperties": false
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PresenceRow"
+            },
+            "description": "Theo phòng ban, rồi họ tên."
+          }
+        },
+        "required": [
+          "date",
+          "branch",
+          "working_day",
+          "holiday",
+          "work_start_time",
+          "work_end_time",
+          "late_grace_minutes",
+          "early_leave_grace_minutes",
+          "absent_after_minutes",
+          "summary",
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "SimulatedDay": {
+        "type": "object",
+        "properties": {
+          "employees": {
+            "type": "integer",
+            "description": "Số người phải làm ngày đó.",
+            "minimum": 0,
+            "example": 1
+          },
+          "punches": {
+            "type": "integer",
+            "description": "Số lượt chấm vừa ghi.",
+            "minimum": 0,
+            "example": 1
+          },
+          "duplicates": {
+            "type": "integer",
+            "description": "Số lượt đã có từ lần chạy trước (cùng ngày luôn sinh cùng lượt chấm).",
+            "minimum": 0,
+            "example": 1
+          },
+          "absent": {
+            "type": "integer",
+            "description": "Số người được cho vắng.",
+            "minimum": 0,
+            "example": 1
+          }
+        },
+        "required": [
+          "employees",
+          "punches",
+          "duplicates",
+          "absent"
         ],
         "additionalProperties": false
       },

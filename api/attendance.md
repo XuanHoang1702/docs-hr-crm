@@ -2,7 +2,7 @@
 
 [← Tổng quan API](api-contract.md)
 
-Cột "Ai" dùng: NV = `employee`, QL = `branch_manager`, HR = `hr`, AD = `admin`. Phạm vi dữ liệu của từng vai trò ở [auth.md](auth.md#xác-thực-và-phân-quyền).
+Cột "Ai" dùng: NV = `employee`, TP = `department_head`, QL = `branch_manager`, HR = `hr`, AD = `admin`. Phạm vi dữ liệu của từng vai trò ở [auth.md](auth.md#xác-thực-và-phân-quyền).
 
 Bảng: `holidays`, `raw_punches`, `attendance_periods`, `attendance_days`, `timesheets`.
 
@@ -11,7 +11,9 @@ Bảng: `holidays`, `raw_punches`, `attendance_periods`, `attendance_days`, `tim
 | CRUD | `/holidays` | HR, AD | **Đã có.** Ngày lễ theo luật Việt Nam, chung cho mọi chi nhánh, luôn hưởng lương. Tạo với `holiday_date`, `name`; một ngày chỉ có một dòng (trùng trả 409). Lọc `?year=`, `?from=&to=` (khoảng ngày), `?q=` (tên). `DELETE` là xoá mềm (ghi `deleted_at`); sau đó tạo lại được cùng ngày. HR nhập mỗi năm vì Tết, Giỗ Tổ theo âm lịch và ngày nghỉ bù do Chính phủ công bố |
 | CRUD | `/attendance-periods` | HR, AD | **Đã có.** Kỳ công: tạo với `name`, `start_date`, `end_date`; kỳ mới ở trạng thái `open`. Hai kỳ chồng ngày trả 409. Chỉ kỳ `open` mới sửa hoặc xoá được (kỳ khác trả 409); `DELETE` là xoá mềm (ghi `deleted_at`), và trả 409 nếu kỳ đã có ngày công hoặc bảng công. Lọc `?status=`, `?year=` (kỳ có ngày trong năm đó), `?q=` (tên) |
 | POST | `/punches/import` | HR, AD | Tải file của một máy. Server lưu lại file gốc, ghi lượt chấm và trả ngay kết quả đếm |
-| GET | `/punches` | NV xem của mình; QL, HR, AD | Lọc `?employee_id=&from=&to=` |
+| GET | `/punches` | NV xem của mình; TP phòng ban mình; QL, HR, AD | **Đã có.** Lượt chấm thô như máy gửi, mới nhất trước. `?from=&to=` bắt buộc, cách nhau tối đa 62 ngày (ngày tại chi nhánh của máy); lọc `?branch_id=` (chi nhánh của máy), `?employee_id=`; phân trang. Thu hẹp theo nhân viên trong phạm vi của tài khoản; lượt chấm chưa gán nhân viên chỉ phạm vi `all` thấy. Xem [Lượt chấm](#lượt-chấm) |
+| GET | `/attendance/today` | NV chỉ mình; TP, QL, HR, AD | **Đã có.** Bảng chấm công trong ngày của một chi nhánh. Xem [Bảng "Hôm nay"](#bảng-hôm-nay) |
+| POST | `/simulator/punches`, `/simulator/days` | HR, AD | **Đã có, chỉ máy dev và server thử.** Máy chấm công giả lập. Xem [Máy chấm công giả lập](#máy-chấm-công-giả-lập) |
 | GET | `/punches/unmapped` | HR, AD | Lượt chấm chưa biết của ai, gom theo máy và mã |
 | GET | `/attendance-days` | NV xem của mình; QL, HR, AD | Lọc `?branch_id=&employee_id=&from=&to=&is_exception=` |
 | GET | `/attendance-days/:id` | như trên | Kèm lượt chấm vào, ra và các đơn đã áp |
@@ -62,3 +64,55 @@ Kết quả trả về của `POST /punches/import`:
 Không có bảng riêng cho từng lần import. File gốc được lưu lại nguyên vẹn trong hệ thống; mỗi lượt chấm ghi `source_file` là tên file đã mang nó vào, và ghi máy (`device`) nơi nó phát sinh; máy gắn với chi nhánh. Cần đối chiếu thì mở lại file gốc. Ai tải lên, lúc nào và kết quả đếm được ghi một dòng trong `audit_logs`.
 
 Import lại cùng một file là an toàn: ràng buộc `UNIQUE (device_serial, device_user_id, punched_at)` biến dòng trùng thành `duplicate_rows`.
+
+## Lượt chấm
+
+Một lượt chấm thô (`raw_punches`) đi vào hệ thống như máy gửi: máy được tìm theo `device_serial`, nhân viên được tìm qua mã trên máy (`device_user_id`) đang có hiệu lực vào ngày đó ở chi nhánh của máy ([gán mã trên máy](organization.md)). Chưa tìm được thì `device` hoặc `employee` là null, lượt chấm vẫn được lưu. Cùng máy, cùng mã, cùng thời điểm chỉ lưu một lần. Lượt chấm không bao giờ bị sửa hay xoá.
+
+```json
+{ "id": "…", "device_serial": "SIM-Q1", "device_user_id": "SKIN0001",
+  "punched_at": "2026-12-18T02:05:00Z", "verify_type": "fingerprint", "source": "push", "source_file": null,
+  "device": { "id": "…", "code": "SIM-Q1", "name": "Máy chấm công giả lập Q1" },
+  "branch": { "id": "…", "code": "Q1", "name": "Aura Clinic Quận 1" },
+  "employee": { "id": "…", "code": "SKIN0001", "name": "Nguyễn Mai Anh" } }
+```
+
+## Bảng "Hôm nay"
+
+`GET /attendance/today?branch_id=&department_id=&date=` trả bảng của một chi nhánh trong một ngày (mặc định hôm nay tại chi nhánh), không phân trang. Tài khoản phạm vi `all` phải gửi `branch_id`; Tổng quản lý luôn xem chi nhánh mình, Trưởng phòng luôn xem phòng ban mình ở chi nhánh mình (gửi nơi khác trả 403); nhân viên chỉ thấy dòng của mình.
+
+Ai phải làm: nhân viên đang làm (`active`) của chi nhánh, đã vào làm trước hoặc đúng ngày đó, vào các thứ làm việc không phải ngày lễ. Khi có lịch tuần, danh sách này sẽ lấy theo lịch.
+
+Trạng thái lúc vào (`arrival`), với chi nhánh 09:00–18:00, cho phép trễ 10 phút, `absent_after_minutes` 60:
+
+| Trạng thái | Khi nào |
+|---|---|
+| `on_time` | Lượt chấm đầu tiên trước 09:11 (trễ không quá 10 phút) |
+| `late` | Lượt chấm đầu tiên từ 09:11; `late_minutes` tính từ 09:00 |
+| `pending` | Chưa chấm, còn trong 10 phút cho phép |
+| `not_arrived` | Chưa chấm, đã quá 10 phút cho phép |
+| `absent` | Chưa chấm khi đã quá 60 phút (từ 10:01), hoặc ngày đã qua: có thể nghỉ đột xuất |
+| `day_off` | Ngày nghỉ của chi nhánh hoặc ngày lễ |
+
+Lúc ra (`departure`): `none` khi chưa chấm; `working` khi mới chấm vào và ngày chưa hết; `left` hoặc `left_early` (kèm `early_leave_minutes`) theo lượt chấm cuối khi có từ hai lượt; `missing_out` khi chỉ có một lượt và ngày đã hết (quá giờ kết thúc thêm `absent_after_minutes`, hoặc ngày đã qua). Trễ và về sớm so với giờ của chi nhánh nơi chấm, như ngày công.
+
+```json
+{ "date": "2026-12-18", "branch": { "id": "…", "code": "Q1", "name": "Aura Clinic Quận 1" },
+  "working_day": true, "holiday": null,
+  "work_start_time": "09:00:00", "work_end_time": "18:00:00",
+  "late_grace_minutes": 10, "early_leave_grace_minutes": 10, "absent_after_minutes": 60,
+  "summary": { "expected": 8, "pending": 0, "on_time": 5, "late": 1, "not_arrived": 0, "absent": 2, "day_off": 0 },
+  "rows": [{ "employee": { "id": "…", "code": "SKIN0001", "name": "Nguyễn Mai Anh" },
+             "department": { "id": "…", "code": "SKIN", "name": "Chăm sóc da" },
+             "check_in_at": "2026-12-18T02:21:00Z", "check_out_at": null, "punch_count": 1,
+             "arrival": "late", "late_minutes": 21, "departure": "working", "early_leave_minutes": 0 }] }
+```
+
+`absent_after_minutes` là của từng chi nhánh, sửa ở `PATCH /branches/:id`.
+
+## Máy chấm công giả lập
+
+Để thử các màn chấm công khi chưa có máy thật. Chỉ có khi API chạy với `PUNCH_SIMULATOR=true` (mặc định bật ở `docker-compose.yml` cho máy dev); `docker-compose.prod.yml` luôn tắt, nên ở production hai đường dẫn này trả 404. Cần quyền `punch.import`.
+
+- `POST /simulator/punches` `{ employee_id, punched_at?, verify_type? }`: chấm cho một nhân viên, mặc định là bây giờ. Lần đầu, server tạo máy ảo `SIM-<mã chi nhánh>` cho chi nhánh của nhân viên và gán mã nhân viên lên máy đó (cả hai ghi nhật ký), rồi ghi lượt chấm qua cùng đường nhận như máy thật. Trả lượt chấm vừa ghi (201). Trùng thời điểm trả 409; thời điểm ở tương lai hoặc quá 62 ngày, nhân viên đã nghỉ hoặc chưa vào làm trả 400.
+- `POST /simulator/days` `{ branch_id, date }`: sinh một ngày cho mọi người phải làm của chi nhánh: khoảng 70% đúng giờ, 20% trễ, 10% vắng; giờ ra có người về sớm, có người quên chấm ra. Chỉ ghi các lượt đã tới giờ. Cùng chi nhánh, cùng ngày luôn sinh đúng các lượt đó, nên bấm lại sau vài giờ chỉ thêm các lượt mới tới giờ (`duplicates` đếm các lượt đã có). Trả `{ employees, punches, duplicates, absent }`. Ngày ở tương lai, quá 62 ngày hoặc không phải ngày làm việc trả 400.

@@ -104,14 +104,15 @@ const branchFields = {
   work_weekdays: { type: 'array', minItems: 1, items: { type: 'integer', minimum: 1, maximum: 7 }, description: 'Các thứ làm việc, 1 (thứ Hai) đến 7 (Chủ nhật).', example: [1, 2, 3, 4, 5, 6] },
   late_grace_minutes: int('Số phút được trễ mà không tính trễ.', { minimum: 0, example: 5 }),
   early_leave_grace_minutes: int('Số phút được về sớm mà không tính.', { minimum: 0, example: 0 }),
+  absent_after_minutes: int('Quá bao nhiêu phút sau giờ bắt đầu mà chưa chấm vào thì coi là vắng (có thể nghỉ đột xuất). Phải lớn hơn late_grace_minutes.', { minimum: 1, maximum: 720, default: 60, example: 60 }),
 }
-const { break_minutes: _break, work_weekdays: _weekdays, ...branchSummaryFields } = branchFields
+const { break_minutes: _break, work_weekdays: _weekdays, absent_after_minutes: _absent, ...branchSummaryFields } = branchFields
 const MANAGER = nullableRef('Account', 'Tổng quản lý: tài khoản chưa xoá có vai trò phạm vi `branch` gắn với chi nhánh này (mỗi chi nhánh nhiều nhất một); null khi chưa có. Chỉ đọc: gán bằng `role_id` và `branch_id` trên /users.')
 const branches = {
   file: 'branches', title: 'Chi nhánh',
   schemas: {
     Branch: object({ id: uuid(), ...branchFields, status: oneOf(ACTIVE), manager: MANAGER, created_at: instant(), updated_at: instant() }),
-    BranchSummary: { ...object({ id: uuid(), ...branchSummaryFields, status: oneOf(ACTIVE), manager: MANAGER }), description: 'Một dòng của danh sách. Nghỉ trưa, thứ làm việc và ngày tạo, ngày sửa có ở GET /branches/{id}.' },
+    BranchSummary: { ...object({ id: uuid(), ...branchSummaryFields, status: oneOf(ACTIVE), manager: MANAGER }), description: 'Một dòng của danh sách. Nghỉ trưa, thứ làm việc, ngưỡng vắng và ngày tạo, ngày sửa có ở GET /branches/{id}.' },
   },
   paths: crud({
     path: '/branches', tag: 'Chi nhánh', folder: `${ORG}/Chi nhánh`, name: 'chi nhánh', schema: 'Branch', row: 'BranchSummary', resource: 'branch',
@@ -342,6 +343,97 @@ const periods = {
   }),
 }
 
+const VERIFY_TYPES = ['fingerprint', 'face', 'card', 'password', 'manual', 'other']
+const PUNCH_SOURCES = ['push', 'pull', 'vendor_db', 'file_import', 'manual']
+const PUNCH = object({
+  id: uuid(), device_serial: str('Serial máy gửi lên, giữ nguyên.', { example: 'SIM-Q1' }), device_user_id: str('Mã của nhân viên trên máy.', { example: 'SKIN0001' }),
+  punched_at: instant('Giờ chấm theo máy.'), verify_type: nullable(oneOf(VERIFY_TYPES)), source: oneOf(PUNCH_SOURCES), source_file: nullable(str('Tên file gốc khi lượt chấm đến từ file.')),
+  device: nullableRef('Reference', 'Máy (code là serial); null khi máy chưa khai báo hoặc đã xoá.'),
+  branch: nullableRef('Reference', 'Chi nhánh của máy: nơi chấm.'),
+  employee: nullableRef('Reference', 'Nhân viên; null khi mã trên máy chưa được gán.'),
+})
+const punches = {
+  file: 'punches', title: 'Lượt chấm',
+  schemas: { Punch: PUNCH },
+  paths: {
+    '/punches': {
+      get: {
+        tags: ['Lượt chấm'], 'x-apidog-folder': `${ATT}/Lượt chấm`, summary: 'Danh sách lượt chấm', operationId: 'listPunches',
+        description: 'Quyền: `punch.read`. Lượt chấm thô như máy gửi lên, mới nhất trước; chỉ đọc, không sửa không xoá. Ngày của một lượt là ngày tại chi nhánh của máy. Thu hẹp theo phạm vi của tài khoản (theo nhân viên): `branch` chỉ thấy nhân viên chi nhánh mình, `department` chỉ thấy phòng ban mình ở chi nhánh mình, `own` chỉ thấy chính mình; lượt chấm chưa gán nhân viên chỉ phạm vi `all` thấy.',
+        parameters: [
+          { ...query('from', { type: 'string', format: 'date' }, 'Từ ngày (bắt buộc).'), required: true },
+          { ...query('to', { type: 'string', format: 'date' }, 'Đến hết ngày (bắt buộc); cách `from` tối đa 62 ngày.'), required: true },
+          query('branch_id', { type: 'string', format: 'uuid' }, 'Chi nhánh của máy.'), query('employee_id', { type: 'string', format: 'uuid' }, 'Lọc theo nhân viên.'), ...PAGING,
+        ],
+        responses: { 200: envelope(200, { type: 'array', items: ref('Punch') }, true), ...failure(400, 401, 403, 429) },
+      },
+    },
+  },
+}
+
+const ARRIVAL = ['pending', 'on_time', 'late', 'not_arrived', 'absent', 'day_off']
+const DEPARTURE = ['none', 'working', 'left', 'left_early', 'missing_out']
+const count = (description) => int(description, { minimum: 0, example: 1 })
+const attendanceToday = {
+  file: 'attendance-today', title: 'Bảng chấm công hôm nay',
+  schemas: {
+    PresenceRow: object({
+      employee: ref('Reference'), department: ref('Reference'),
+      check_in_at: nullable(instant('Lượt chấm đầu tiên trong ngày.')), check_out_at: nullable(instant('Lượt chấm cuối, khi có từ hai lượt trở lên.')),
+      punch_count: count('Số lượt chấm trong ngày.'),
+      arrival: oneOf(ARRIVAL, 'pending: chưa chấm, còn trong phút cho phép trễ. on_time, late: theo lượt đầu, so với giờ bắt đầu của chi nhánh nơi chấm. not_arrived: quá phút cho phép, chưa chấm. absent: quá absent_after_minutes chưa chấm, hoặc ngày đã qua. day_off: ngày nghỉ của chi nhánh hoặc ngày lễ.'),
+      late_minutes: count('Số phút trễ, tính từ giờ bắt đầu; 0 khi không trễ.'),
+      departure: oneOf(DEPARTURE, 'none: chưa chấm. working: mới chấm vào, ngày chưa hết. left, left_early: theo lượt cuối, so với giờ kết thúc của chi nhánh nơi chấm. missing_out: chỉ chấm vào và ngày đã hết.'),
+      early_leave_minutes: count('Số phút về sớm; 0 khi không về sớm.'),
+    }),
+    DayBoard: object({
+      date: date('Ngày đang xem.'), branch: ref('Reference'), working_day: { type: 'boolean', description: 'Thứ làm việc của chi nhánh và không phải ngày lễ.' }, holiday: nullable(str('Tên ngày lễ.')),
+      work_start_time: time('Giờ bắt đầu.', '09:00:00'), work_end_time: time('Giờ kết thúc.', '18:00:00'),
+      late_grace_minutes: count(''), early_leave_grace_minutes: count(''), absent_after_minutes: count(''),
+      summary: object({ expected: count('Số người phải làm (0 khi là ngày nghỉ).'), pending: count(''), on_time: count(''), late: count(''), not_arrived: count(''), absent: count(''), day_off: count('') }),
+      rows: { type: 'array', items: ref('PresenceRow'), description: 'Theo phòng ban, rồi họ tên.' },
+    }),
+  },
+  paths: {
+    '/attendance/today': {
+      get: {
+        tags: ['Hôm nay'], 'x-apidog-folder': `${ATT}/Hôm nay`, summary: 'Bảng chấm công của một chi nhánh trong một ngày', operationId: 'getDayBoard',
+        description: 'Quyền: `attendance.read`. Ai phải làm (nhân viên đang làm, đã vào làm trước ngày đó), giờ vào, giờ ra và trạng thái từng người. Không phân trang. Tài khoản phạm vi `all` phải gửi `branch_id`; phạm vi `branch`, `department` luôn xem chi nhánh (và phòng ban) của mình, gửi nơi khác trả 403; phạm vi `own` chỉ thấy chính mình.',
+        parameters: [query('branch_id', { type: 'string', format: 'uuid' }, 'Chi nhánh.'), query('department_id', { type: 'string', format: 'uuid' }, 'Chỉ một phòng ban.'), query('date', { type: 'string', format: 'date' }, 'Mặc định là hôm nay tại chi nhánh.')],
+        responses: { 200: envelope(200, ref('DayBoard')), ...failure(400, 401, 403, 429) },
+      },
+    },
+  },
+}
+
+const SIMULATED_DAY = object({
+  employees: count('Số người phải làm ngày đó.'), punches: count('Số lượt chấm vừa ghi.'),
+  duplicates: count('Số lượt đã có từ lần chạy trước (cùng ngày luôn sinh cùng lượt chấm).'), absent: count('Số người được cho vắng.'),
+})
+const simOp = (summary, extra) => ({ tags: ['Máy chấm công giả lập'], 'x-apidog-folder': `${ATT}/Máy chấm công giả lập`, summary, ...extra })
+const simulator = {
+  file: 'simulator', title: 'Máy chấm công giả lập',
+  schemas: { Punch: PUNCH, SimulatedDay: SIMULATED_DAY },
+  paths: {
+    '/simulator/punches': {
+      post: simOp('Chấm công giả lập cho một nhân viên', {
+        operationId: 'simulatePunch',
+        description: 'Quyền: `punch.import`. Chỉ có ở máy dev và server thử (`PUNCH_SIMULATOR=true`); production trả 404. Lần đầu tạo máy ảo `SIM-<mã chi nhánh>` và gán mã nhân viên lên máy (ghi nhật ký), rồi ghi lượt chấm qua cùng đường nhận lượt chấm như máy thật (`source` = push). Trùng đúng thời điểm trả 409; thời điểm ở tương lai, quá 62 ngày, nhân viên đã nghỉ hoặc chưa vào làm trả 400.',
+        requestBody: json(object({ employee_id: uuid(), punched_at: instant('Mặc định là bây giờ; làm tròn tới giây.'), verify_type: oneOf(VERIFY_TYPES.filter((t) => t !== 'manual'), 'Mặc định fingerprint.') }, ['employee_id'])),
+        responses: { 201: envelope(201, ref('Punch')), ...failure(400, 401, 403, 409, 429) },
+      }),
+    },
+    '/simulator/days': {
+      post: simOp('Tạo một ngày chấm công giả lập cho cả chi nhánh', {
+        operationId: 'simulateDay',
+        description: 'Quyền: `punch.import`. Chỉ có ở máy dev và server thử. Mỗi người phải làm: khoảng 70% đúng giờ, 20% trễ, 10% vắng; giờ ra có người về sớm, có người quên chấm ra. Chỉ ghi lượt chấm đã tới giờ; cùng ngày luôn sinh cùng lượt chấm nên chạy lại sau sẽ thêm các lượt mới tới giờ. Ngày ở tương lai, quá 62 ngày hoặc không phải ngày làm việc của chi nhánh trả 400.',
+        requestBody: json(object({ branch_id: uuid(), date: date('Ngày tại chi nhánh.') })),
+        responses: { 201: envelope(201, ref('SimulatedDay')), ...failure(400, 401, 403, 429) },
+      }),
+    },
+  },
+}
+
 // ---- Request ----
 
 const REQUEST_TYPES = ['missing_punch', 'late_explanation', 'overtime']
@@ -468,7 +560,7 @@ const auditLogs = {
 
 // ---- Output ----
 
-const MODULES = [auth, branches, departments, positions, employees, devices, mappings, users, roles, holidays, periods, flows, assistant, auditLogs]
+const MODULES = [auth, branches, departments, positions, employees, devices, mappings, users, roles, holidays, periods, punches, attendanceToday, simulator, flows, assistant, auditLogs]
 
 const document = (title, modules) => ({
   openapi: '3.0.3',

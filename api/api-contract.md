@@ -87,7 +87,10 @@ Mọi đường dẫn nằm dưới `/api/v1`, trừ `GET /health`. Cột "Ai" g
 | GET | `/attendance-periods/:id/timesheets` | NV xem của mình; QL, HR, AD | Bảng công của kỳ | Đề xuất |
 | POST | `/timesheets/:id/confirm` | QL | Xác nhận một bảng công | Đề xuất |
 | POST | `/punches/import` | HR, AD | Tải file lượt chấm của một máy | Đề xuất |
-| GET | `/punches` | NV xem của mình; QL, HR, AD | Lượt chấm thô | Đề xuất |
+| GET | `/punches` | NV xem của mình; TP phòng ban mình; QL, HR, AD | Lượt chấm thô, `?from=&to=` bắt buộc (cách nhau tối đa 62 ngày), lọc `branch_id` (chi nhánh của máy), `employee_id`; phân trang | Đã có |
+| GET | `/attendance/today` | NV chỉ mình; TP phòng ban mình; QL chi nhánh mình; HR, AD | Bảng chấm công trong ngày của một chi nhánh: ai phải làm, giờ vào, giờ ra, đúng giờ / trễ / chưa đến / vắng / về sớm | Đã có |
+| POST | `/simulator/punches` | HR, AD | Máy chấm công giả lập: chấm cho một nhân viên. Chỉ máy dev và server thử | Đã có (dev) |
+| POST | `/simulator/days` | HR, AD | Máy chấm công giả lập: sinh một ngày chấm công cho cả chi nhánh. Chỉ máy dev và server thử | Đã có (dev) |
 | GET | `/punches/unmapped` | HR, AD | Lượt chấm chưa biết của ai | Đề xuất |
 | GET | `/attendance-days` | NV xem của mình; QL, HR, AD | Ngày công | Đề xuất |
 | GET | `/attendance-days/:id` | như trên | Một ngày công, kèm lượt chấm và đơn đã áp | Đề xuất |

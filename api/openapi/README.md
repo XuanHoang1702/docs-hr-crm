@@ -11,6 +11,8 @@
 | `users.json` | Tài khoản |
 | `roles.json` | Vai trò và danh mục quyền |
 | `holidays.json`, `attendance-periods.json` | Ngày lễ, kỳ công |
+| `punches.json`, `attendance-today.json` | Lượt chấm, bảng chấm công trong ngày của một chi nhánh |
+| `simulator.json` | Máy chấm công giả lập (chỉ máy dev và server thử) |
 | `approval-flows.json` | Luồng duyệt đơn |
 | `hr-crm.all.json` | Tất cả các file trên gộp lại |
 
