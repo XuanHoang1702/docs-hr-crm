@@ -116,6 +116,7 @@ Hệ thống đếm số người của từng đơn vị trong một ngày đ�
 - Người chưa chấm mà chưa tới mốc vắng (`pending`, `not_arrived`) vẫn được tính là có mặt. Người được điều đến được tính vào `borrowed` dù đã chấm hay chưa.
 - Ngày nghỉ của chi nhánh hoặc ngày lễ: mọi số đếm là 0, `shortfall` là 0.
 - "Người phải đi làm" là mọi nhân viên đang làm của đơn vị, đã vào làm trước hoặc đúng ngày đó, vào ngày làm việc không phải ngày lễ. Chưa có lịch tuần, nên người nghỉ theo lịch riêng (Excel) vẫn bị tính vắng.
+- Người giữ chức danh quản lý (trưởng nhóm, `is_manager`) cũng được đếm như mọi người, vì trưởng nhóm cũng trực tiếp làm dịch vụ cho khách: có mặt thì tính vào `available`, vắng thì tính vào `absent`. Họ chỉ không được cho mượn (xem [Điều động](#điều-động)).
 - Số người một đơn vị cho đi được mà vẫn giữ mức tối thiểu: `can_lend = max(0, available − min_staff)`.
 
 ## Yêu cầu hỗ trợ
@@ -434,7 +435,7 @@ Mỗi lượt, với từng chi nhánh được theo dõi, trên ngày hôm nay 
 4. **Báo vắng.** Khi đã quá giờ bắt đầu cộng `absent_after_minutes`: gửi `absent` về những người đang `absent`, theo đúng cách trên.
 5. **Tự xin người.** Từ mốc vắng, mỗi lượt tính lại [số người](#số-người-của-đơn-vị-trong-ngày) của từng phòng ban trên bảng (phòng ban không có mức tối thiểu cần 0 người, nên chỉ có thể bị huỷ yêu cầu `auto` cũ, ví dụ khi mức vừa bị xoá):
    - Số cần = `shortfall` trừ đi số người các yêu cầu khác của đơn vị hôm đó còn thiếu (`headcount − assigned` của các yêu cầu `open`, `partially_filled`, `filled`), tối đa 20.
-   - Đơn vị chưa có yêu cầu `auto` nào còn chờ và số cần lớn hơn 0: tạo yêu cầu `auto` với `headcount` là số cần, `created_by` là `null`, rồi báo `support_requested` với nội dung như "Tự động: 2 người vắng, còn 1/3 người tối thiểu.". Mỗi đơn vị chỉ được tự tạo một yêu cầu mỗi ngày: yêu cầu đó bị huỷ hay xoá, bởi người hay bởi hệ thống, thì hôm đó không tạo lại.
+   - Đơn vị chưa có yêu cầu `auto` nào còn chờ và số cần lớn hơn 0: tạo yêu cầu `auto` với `headcount` là số cần, `position` là `null` (người nào của phòng ban cũng được, trừ người giữ chức danh quản lý), `created_by` là `null`, rồi báo `support_requested` với nội dung như "Tự động: 2 người vắng, còn 1/3 người tối thiểu.". Mỗi đơn vị chỉ được tự tạo một yêu cầu mỗi ngày: yêu cầu đó bị huỷ hay xoá, bởi người hay bởi hệ thống, thì hôm đó không tạo lại.
    - Yêu cầu `auto` của hôm đó còn `open`, chưa ai được điều và chưa ai sửa tay: số cần về 0 (người vắng đã đến muộn) thì hệ thống tự huỷ nó, lý do "Hệ thống tự huỷ: đơn vị đã đủ người.", và báo `support_cancelled`; số cần khác `headcount` thì sửa `headcount` theo số cần, tăng hay giảm. Yêu cầu tạo tay, yêu cầu đã có người được điều và yêu cầu đã bị sửa tay thì hệ thống không đụng tới.
 6. **Hết hạn.** Sau khi xem hết các chi nhánh: mọi yêu cầu còn `open` hay `partially_filled` đã tới `expires_at` thành `expired`, của mọi chi nhánh chứ không chỉ chi nhánh được theo dõi. Hệ thống báo `support_expired`. Người đã được điều vẫn đi. Tác vụ nền tắt thì yêu cầu không tự đổi thành `expired`, nhưng quá `expires_at` thì vẫn không nhận thêm người. Yêu cầu của chi nhánh hay phòng ban đã xoá thì bỏ qua; một yêu cầu lỗi thì ghi log và bỏ qua, không chặn các yêu cầu khác.
 
