@@ -245,7 +245,7 @@
                       "type": "string",
                       "format": "uuid"
                     },
-                    "description": "1 đến 20 nhân viên, mỗi người một lần, không quá số người yêu cầu còn thiếu. Cùng phòng ban của yêu cầu, cùng một chi nhánh khác chi nhánh cần người."
+                    "description": "1 đến 20 nhân viên, mỗi người một lần, không quá số người yêu cầu còn thiếu. Cùng phòng ban của yêu cầu, cùng một chi nhánh khác chi nhánh cần người. Không ai giữ chức danh quản lý (400)."
                   }
                 },
                 "required": [

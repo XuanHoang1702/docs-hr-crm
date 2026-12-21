@@ -47,6 +47,15 @@
             "description": "Chức danh của phòng ban này; chức danh dùng chung không có trong kết quả."
           },
           {
+            "name": "is_manager",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true: chỉ chức danh quản lý; false: chỉ chức danh còn lại."
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -216,6 +225,10 @@
                     "description": "Phòng ban của chức danh: phải tồn tại và đang hoạt động (400); PATCH giữ được phòng ban đã tạm ngừng nếu chức danh đang thuộc nó. Bỏ trống hay null: dùng chung cho mọi phòng ban.",
                     "format": "uuid",
                     "nullable": true
+                  },
+                  "is_manager": {
+                    "type": "boolean",
+                    "description": "Chức danh quản lý (ví dụ Trưởng nhóm): yêu cầu hỗ trợ không xin chức danh này, người giữ nó không được cho mượn. Bỏ trống khi tạo: false."
                   }
                 },
                 "required": [
@@ -524,6 +537,10 @@
                     "description": "Phòng ban của chức danh: phải tồn tại và đang hoạt động (400); PATCH giữ được phòng ban đã tạm ngừng nếu chức danh đang thuộc nó. Bỏ trống hay null: dùng chung cho mọi phòng ban.",
                     "format": "uuid",
                     "nullable": true
+                  },
+                  "is_manager": {
+                    "type": "boolean",
+                    "description": "Chức danh quản lý (ví dụ Trưởng nhóm): yêu cầu hỗ trợ không xin chức danh này, người giữ nó không được cho mượn. Bỏ trống khi tạo: false."
                   }
                 },
                 "description": "Chỉ gửi trường cần đổi. Trường được phép trống thì gửi null để xoá giá trị."
@@ -957,13 +974,18 @@
             ],
             "nullable": true,
             "description": "Phòng ban mà nhân viên của nó giữ chức danh này; null: dùng chung cho mọi phòng ban."
+          },
+          "is_manager": {
+            "type": "boolean",
+            "description": "Chức danh quản lý: yêu cầu hỗ trợ không xin, người giữ không được cho mượn."
           }
         },
         "required": [
           "id",
           "code",
           "name",
-          "department"
+          "department",
+          "is_manager"
         ],
         "additionalProperties": false
       }

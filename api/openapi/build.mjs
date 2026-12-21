@@ -148,14 +148,15 @@ const departments = {
 const positionFields = {
   ...codeName('BS', 'Bác sĩ'),
   department_id: nullable(uuid('Phòng ban của chức danh: phải tồn tại và đang hoạt động (400); PATCH giữ được phòng ban đã tạm ngừng nếu chức danh đang thuộc nó. Bỏ trống hay null: dùng chung cho mọi phòng ban.')),
+  is_manager: { type: 'boolean', description: 'Chức danh quản lý (ví dụ Trưởng nhóm): yêu cầu hỗ trợ không xin chức danh này, người giữ nó không được cho mượn. Bỏ trống khi tạo: false.' },
 }
 const positions = {
   file: 'positions', title: 'Chức danh',
-  schemas: { Position: object({ id: uuid(), ...codeName('BS', 'Bác sĩ'), department: nullableRef('Reference', 'Phòng ban mà nhân viên của nó giữ chức danh này; null: dùng chung cho mọi phòng ban.') }) },
+  schemas: { Position: object({ id: uuid(), ...codeName('BS', 'Bác sĩ'), department: nullableRef('Reference', 'Phòng ban mà nhân viên của nó giữ chức danh này; null: dùng chung cho mọi phòng ban.'), is_manager: { type: 'boolean', description: 'Chức danh quản lý: yêu cầu hỗ trợ không xin, người giữ không được cho mượn.' } }) },
   paths: crud({
     path: '/positions', tag: 'Chức danh', folder: `${ORG}/Chức danh`, name: 'chức danh', schema: 'Position', resource: 'position',
     create: object(positionFields, ['code', 'name']),
-    filters: [query('department_id', { type: 'string', format: 'uuid' }, 'Chức danh của phòng ban này; chức danh dùng chung không có trong kết quả.'), Q('mã và tên')],
+    filters: [query('department_id', { type: 'string', format: 'uuid' }, 'Chức danh của phòng ban này; chức danh dùng chung không có trong kết quả.'), query('is_manager', { type: 'boolean' }, 'true: chỉ chức danh quản lý; false: chỉ chức danh còn lại.'), Q('mã và tên')],
     remove: 'Xoá mềm: ghi `deleted_at`, dòng không còn hiện qua API (xem lại trả 404) nhưng vẫn nằm trong database. Trả 409 nếu còn nhân viên giữ chức danh này.',
     notes: {
       create: 'Phòng ban không tồn tại, đã xoá hoặc đã tạm ngừng trả 400. Nhân viên chỉ giữ được chức danh của phòng ban mình hoặc chức danh dùng chung.',
@@ -534,7 +535,7 @@ const supportRequestFields = {
   department_id: uuid('Phòng ban cần người, phải tồn tại và đang hoạt động. Trưởng phòng bỏ trống: phòng ban mình; tài khoản khác bắt buộc.'),
   work_date: date('Ngày làm việc của chi nhánh (không phải thứ nghỉ, không phải ngày lễ), từ hôm nay đến 14 ngày tới tại chi nhánh, và giờ làm của ngày đó chưa hết.'),
   headcount: HEADCOUNT,
-  position_id: nullable(uuid('Chức danh cần: của phòng ban hoặc dùng chung (400). Bỏ trống hay null: chức danh nào cũng được.')),
+  position_id: nullable(uuid('Chức danh cần: của phòng ban hoặc dùng chung, không phải chức danh quản lý (400). Bỏ trống hay null: chức danh nào cũng được.')),
   reason: nullable(text('Lý do.', 'Hai kỹ thuật viên nghỉ ốm')),
 }
 const supportOp = (summary, extra) => ({ tags: ['Yêu cầu hỗ trợ'], 'x-apidog-folder': `${DIS}/Yêu cầu hỗ trợ`, summary, ...extra })
@@ -588,7 +589,7 @@ const supportRequests = {
     '/support-requests/{id}/suggestions': {
       get: supportOp('Người có thể cho đi', {
         operationId: 'getSupportSuggestions',
-        description: 'Quyền: `support_request.read`. Người của phòng ban yêu cầu ở một chi nhánh khác: có trên bảng ngày work_date, không absent, not_arrived hay day_off, chưa được điều đi đâu trong ngày, đúng chức danh nếu yêu cầu có ghi. Kèm số người chi nhánh đó cho đi được mà vẫn giữ mức tối thiểu.',
+        description: 'Quyền: `support_request.read`. Người của phòng ban yêu cầu ở một chi nhánh khác: có trên bảng ngày work_date, không absent, not_arrived hay day_off, chưa được điều đi đâu trong ngày, không giữ chức danh quản lý, đúng chức danh nếu yêu cầu có ghi. Kèm số người chi nhánh đó cho đi được mà vẫn giữ mức tối thiểu.',
         parameters: [ID, query('branch_id', UUID_QUERY, 'Chi nhánh cho người. Trưởng phòng, Tổng quản lý luôn là chi nhánh mình (gửi khác trả 403); tài khoản phạm vi `all` bắt buộc. Không được là chi nhánh cần người (400).')],
         responses: { 200: envelope(200, ref('Suggestions')), ...failure(400, 401, 403, 404, 429) },
       }),
@@ -598,7 +599,7 @@ const supportRequests = {
 
 const assignmentCreate = object({
   request_id: uuid('Yêu cầu hỗ trợ, phải đang open hoặc partially_filled (409). Không có hoặc ngoài phạm vi xem trả 400.'),
-  employee_ids: { type: 'array', minItems: 1, maxItems: 20, uniqueItems: true, items: { type: 'string', format: 'uuid' }, description: '1 đến 20 nhân viên, mỗi người một lần, không quá số người yêu cầu còn thiếu. Cùng phòng ban của yêu cầu, cùng một chi nhánh khác chi nhánh cần người.' },
+  employee_ids: { type: 'array', minItems: 1, maxItems: 20, uniqueItems: true, items: { type: 'string', format: 'uuid' }, description: '1 đến 20 nhân viên, mỗi người một lần, không quá số người yêu cầu còn thiếu. Cùng phòng ban của yêu cầu, cùng một chi nhánh khác chi nhánh cần người. Không ai giữ chức danh quản lý (400).' },
 })
 const assignmentCrud = crud({
   path: '/support-assignments', tag: 'Điều động', folder: `${DIS}/Điều động`, name: 'điều động', schema: 'SupportAssignment', resource: 'support_assignment',

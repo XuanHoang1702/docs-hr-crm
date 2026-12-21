@@ -203,7 +203,7 @@ Trạng thái được tính lại mỗi khi có người được điều, bị
 | `branch_id`, `department_id` | Đơn vị cần người. TP bỏ trống thì lấy đơn vị mình; gửi đơn vị khác trả 403. Tài khoản khác phải gửi cả hai |
 | **`work_date`** | Ngày cần người: ngày làm việc của chi nhánh (không phải thứ nghỉ, không phải ngày lễ), từ hôm nay đến 14 ngày tới (theo ngày tại chi nhánh), và giờ làm của ngày đó chưa hết |
 | **`headcount`** | 1 đến 20 |
-| `position_id` | Chức danh cần: phải tồn tại và là chức danh của phòng ban, hoặc chức danh dùng chung |
+| `position_id` | Chức danh cần: phải tồn tại và là chức danh của phòng ban, hoặc chức danh dùng chung; không được là chức danh quản lý (`is_manager`), vì yêu cầu chỉ xin nhân viên dưới quyền. Khi sửa, chức danh yêu cầu đang có được giữ nguyên dù sau đó nó thành chức danh quản lý |
 | `reason` | Lý do, văn bản tối đa 255 ký tự |
 
 Một đơn vị tạo được nhiều yêu cầu cho cùng một ngày. Tạo xong, hệ thống báo `support_requested` (xem [Thông báo](#thông-báo)).
@@ -236,6 +236,7 @@ Một đơn vị tạo được nhiều yêu cầu cho cùng một ngày. Tạo 
 
 - `branch_id` là chi nhánh cho người. TP và QL luôn dùng chi nhánh mình: bỏ trống được, gửi chi nhánh khác trả 403. Tài khoản phạm vi `all` phải gửi.
 - Không được là chi nhánh cần người (400).
+- Người giữ chức danh quản lý (`is_manager`) không có trong danh sách.
 
 ```json
 {
@@ -273,6 +274,7 @@ Danh sách có thể dài hơn `can_lend`; cho nhiều hơn `can_lend` người 
 | 400 | `branch_id does not exist, or the branch is inactive` | Tạo |
 | 400 | `department_id does not exist, or the department is inactive` | Tạo |
 | 400 | `position_id does not exist, or is not a position of the department` | Tạo, sửa |
+| 400 | `position_id is a manager's position, which a request cannot ask for` | Tạo, sửa: chức danh quản lý (sửa: chỉ khi đổi sang chức danh đó) |
 | 400 | `direction needs an account tied to a branch` | Danh sách: tài khoản phạm vi `all` gửi `direction` |
 | 400 | `status must be one of: open, partially_filled, filled, completed, expired, cancelled`, `direction must be one of: outgoing, incoming` | Danh sách: giá trị lọc sai |
 | 400 | `date_to must not be before date_from` | Danh sách: khoảng ngày ngược |
@@ -357,6 +359,7 @@ Tác vụ theo dõi tự ghi đã đến khi người được điều chấm c�
 | 400 | `an employee has left the company, is on leave, or is not hired yet that day` | Có người đã nghỉ việc, đang `on_leave`, hoặc chưa vào làm vào `work_date` |
 | 400 | `an employee does not hold the position the request asks for` | Có người sai chức danh |
 | 400 | `an employee is not at work today` | Có người `absent`, `not_arrived` hay `day_off` trên bảng của chi nhánh cho người ngày đó |
+| 400 | `an employee holds a manager's position and cannot be lent` | Có người giữ chức danh quản lý |
 | 403 | | Cho người của chi nhánh ngoài phạm vi ghi; xác nhận đến khi không phải bên nhận; rút người khi không phải bên cho |
 | 404 | | Không có điều động đó, hoặc điều động ngoài phạm vi xem (`PATCH`, `DELETE`, xem một) |
 | 409 | `the request no longer takes people` | Yêu cầu không còn `open`, `partially_filled`, hoặc đã quá `expires_at` (kể cả khi tác vụ nền tắt nên chưa ai đổi nó thành `expired`) |

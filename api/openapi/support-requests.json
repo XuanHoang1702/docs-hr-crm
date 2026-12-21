@@ -276,7 +276,7 @@
                   },
                   "position_id": {
                     "type": "string",
-                    "description": "Chức danh cần: của phòng ban hoặc dùng chung (400). Bỏ trống hay null: chức danh nào cũng được.",
+                    "description": "Chức danh cần: của phòng ban hoặc dùng chung, không phải chức danh quản lý (400). Bỏ trống hay null: chức danh nào cũng được.",
                     "format": "uuid",
                     "nullable": true
                   },
@@ -587,7 +587,7 @@
                   },
                   "position_id": {
                     "type": "string",
-                    "description": "Chức danh cần: của phòng ban hoặc dùng chung (400). Bỏ trống hay null: chức danh nào cũng được.",
+                    "description": "Chức danh cần: của phòng ban hoặc dùng chung, không phải chức danh quản lý (400). Bỏ trống hay null: chức danh nào cũng được.",
                     "format": "uuid",
                     "nullable": true
                   },
@@ -1067,7 +1067,7 @@
         "x-apidog-folder": "Dispatch/Yêu cầu hỗ trợ",
         "summary": "Người có thể cho đi",
         "operationId": "getSupportSuggestions",
-        "description": "Quyền: `support_request.read`. Người của phòng ban yêu cầu ở một chi nhánh khác: có trên bảng ngày work_date, không absent, not_arrived hay day_off, chưa được điều đi đâu trong ngày, đúng chức danh nếu yêu cầu có ghi. Kèm số người chi nhánh đó cho đi được mà vẫn giữ mức tối thiểu.",
+        "description": "Quyền: `support_request.read`. Người của phòng ban yêu cầu ở một chi nhánh khác: có trên bảng ngày work_date, không absent, not_arrived hay day_off, chưa được điều đi đâu trong ngày, không giữ chức danh quản lý, đúng chức danh nếu yêu cầu có ghi. Kèm số người chi nhánh đó cho đi được mà vẫn giữ mức tối thiểu.",
         "parameters": [
           {
             "name": "id",
